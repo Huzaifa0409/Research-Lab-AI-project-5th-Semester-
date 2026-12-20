@@ -1,0 +1,2795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ResearchLabs AI — AI Research Paper Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Sometype+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#050209;
+  --panel:#0b0414;
+  --panel2:#130824;
+  --mist:#f1e8ff;
+  --dim:#b8a2d8;
+  --muted:#8b71ad;
+  --acc:#a855f7;
+  --acc2:#d8b4fe;
+  --line:#2c1646;
+  --line-strong:rgba(216,180,254,.45);
+  --mono:"Sometype Mono",ui-monospace,monospace;
+  /* 5-Tier Claim Verification palette */
+  --st-sup:#6ee7b7; --st-sup-bg:rgba(110,231,183,.14);
+  --st-par:#fcd34d; --st-par-bg:rgba(252,211,77,.14);
+  --st-con:#fda4af; --st-con-bg:rgba(253,164,175,.14);
+  --st-uns:#c084fc; --st-uns-bg:rgba(192,132,252,.16);
+  --st-unv:#94a3b8; --st-unv-bg:rgba(148,163,184,.16);
+  color-scheme:dark;
+  box-sizing:border-box;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;background:var(--ink);color:var(--mist);font:400 16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:3px}
+
+/* Scroll driver */
+#spacer{height:2250vh}
+
+/* Fixed 3D Stage */
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#11061e 0%,var(--ink) 64%);z-index:1}
+#gl,#fx,#beam{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#fx{z-index:3}
+#beam{z-index:2;opacity:0;mix-blend-mode:screen}
+#beam i{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%);transform-origin:50% 0}
+#beam .b1{width:min(34vw,380px);background:radial-gradient(ellipse 50% 100% at 50% 0%,rgba(216,180,254,.55),rgba(168,85,247,.22) 40%,transparent 75%)}
+#beam .b2{width:min(7vw,90px);background:linear-gradient(rgba(255,255,255,.95),rgba(216,180,254,.7) 30%,rgba(168,85,247,.15) 75%,transparent)}
+#beam .b3{width:100%;height:46vh;top:auto;bottom:0;background:radial-gradient(ellipse 40% 100% at 50% 100%,rgba(168,85,247,.35),transparent 70%);transform:translateX(-50%)}
+
+/* Persistent Top Header */
+.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) clamp(14px,3vw,36px) 0;z-index:12;pointer-events:none}
+.top > *{pointer-events:auto}
+.logo{text-decoration:none;font:800 18px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;display:flex;flex-direction:column;line-height:1.1}
+.logo small{font:400 10px var(--mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin-top:4px}
+.top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.pill{display:inline-flex;align-items:center;gap:8px;background:rgba(11,4,20,.72);border:1px solid var(--line-strong);border-radius:99px;padding:9px 16px;text-decoration:none;font-size:13px;font-weight:500;line-height:1;letter-spacing:.01em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .38s ease,border-color .38s ease}
+.pill:hover{background:rgba(168,85,247,.22);border-color:var(--acc2)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--acc2);display:inline-block}
+.pill.primary{background:var(--mist);color:#14052a;border-color:transparent;font-weight:600}
+.pill.primary:hover{background:var(--acc2)}
+.pill .cnt{font:500 11px var(--mono);background:rgba(168,85,247,.28);color:var(--acc2);padding:2px 7px;border-radius:99px;line-height:1.1}
+
+/* Bottom Floating Dock */
+.dock{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;display:flex;gap:4px;padding:6px;background:rgba(11,4,20,.78);border:1px solid var(--line);border-radius:99px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none}
+.dock::-webkit-scrollbar{display:none}
+.dock button{background:none;border:0;border-radius:99px;padding:8px 14px;font-size:13px;line-height:1.1;color:var(--dim);white-space:nowrap;transition:background .38s ease,color .38s ease}
+.dock button:hover{color:var(--mist)}
+.dock button.on{background:rgba(168,85,247,.32);color:var(--mist)}
+
+/* Shared Scene Layering */
+.sc{position:absolute;z-index:6;visibility:hidden;opacity:0;will-change:opacity,transform}
+.mono{font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--acc2);line-height:1.35}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--mist);color:#14052a;border:1px solid transparent;border-radius:99px;padding:12px 22px;font-weight:600;text-decoration:none;font-size:14px;line-height:1;letter-spacing:-.005em;transition:transform .35s ease,background .38s ease}
+.btn:hover{background:var(--acc2);transform:translateY(-1px)}
+.btn i{width:20px;height:11px;border-radius:99px;background:var(--acc);display:inline-block;position:relative;flex-shrink:0}
+.btn i::after{content:"";position:absolute;right:2px;top:2px;width:7px;height:7px;border-radius:50%;background:#fff}
+.btn.o{background:rgba(11,4,20,.65);color:var(--mist);border-color:var(--line-strong)}
+.btn.o:hover{background:rgba(168,85,247,.25);border-color:var(--acc2)}
+.btn.sm{padding:8px 15px;font-size:12.5px;gap:8px}
+
+/* Scene 1: Split Hero */
+.hw{font:300 clamp(38px,5.1vw,74px)/1.04 "Bricolage Grotesque",sans-serif;letter-spacing:-.035em;margin:0;color:#b2a0cc}
+.hw b{font-weight:700;color:#e9dcff}
+#hl{left:clamp(28px,5.5vw,84px);top:35%;max-width:min(28vw,360px);text-align:left;transform:translateY(-50%);pointer-events:none}
+#hr{right:clamp(28px,5.5vw,84px);top:35%;max-width:min(28vw,360px);text-align:right;transform:translateY(-50%);pointer-events:none}
+#hp{right:clamp(28px,5.5vw,84px);top:calc(35% + clamp(104px,11.2vw,164px));max-width:min(30vw,360px);text-align:right}
+#hp p{margin:0 0 18px;color:#b5a2d1;font-size:clamp(15px,1.25vw,17px);line-height:1.58}
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#hp .hero-ctas{justify-content:flex-end}
+.hero-note{margin-top:13px;font:400 11.5px var(--mono);color:var(--dim);letter-spacing:.04em;line-height:1.4}
+
+/* Scene 2: Starfield & Network Captions */
+.cap{left:50%;bottom:17vh;transform:translateX(-50%);text-align:center;width:min(90vw,560px);pointer-events:none}
+.cap h2{margin:8px 0 0;font:500 clamp(26px,4.4vw,56px)/1.08 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em}
+.cap p{margin:12px 0 0;color:var(--dim);font-size:15px;line-height:1.55}
+
+/* Scene 3: 4 Live Algorithm Cards */
+.al{left:clamp(16px,5vw,84px);top:50%;transform:translateY(-50%);width:min(88vw,410px);background:rgba(11,4,20,.82);border:1px solid var(--line-strong);border-radius:16px;padding:24px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.al h2{margin:8px 0 10px;font:500 clamp(24px,3.2vw,40px)/1.08 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em}
+.al p{margin:0;color:var(--dim);font-size:14.5px;line-height:1.55}
+.alg-badge{display:inline-block;margin-top:12px;font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:99px;border:1px solid rgba(110,231,183,.35);color:var(--st-sup);background:var(--st-sup-bg)}
+.alg-badge.opt{border-color:rgba(252,211,77,.35);color:var(--st-par);background:var(--st-par-bg)}
+.alg-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.alg-steps button{background:rgba(168,85,247,.12);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font:500 11px var(--mono);line-height:1.1;color:var(--dim);transition:all .15s}
+.alg-steps button:hover,.alg-steps button.on{background:rgba(168,85,247,.35);color:var(--mist);border-color:var(--acc2)}
+
+/* Scene 4: Dual-Mode Entry & PDF Scan Reticle */
+#sd{left:clamp(16px,5vw,84px);top:50%;transform:translateY(-50%);width:min(90vw,540px)}
+#sd h2{margin:8px 0 14px;font:500 clamp(28px,4.6vw,60px)/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.045em}
+#sd p{margin:0 0 18px;color:var(--dim);max-width:30em;font-size:15px;line-height:1.55}
+.inline-topic{display:flex;gap:10px;align-items:center;margin-top:16px;background:rgba(11,4,20,.82);border:1px solid var(--line-strong);border-radius:99px;padding:6px 7px 6px 18px;backdrop-filter:blur(10px)}
+.inline-topic input{flex:1;min-width:0;background:transparent;border:0;color:var(--mist);font-size:14px;outline:none}
+.inline-topic input::placeholder{color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{background:rgba(19,8,36,.85);border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:6px 12px;font-size:12px;line-height:1.15;transition:all .15s}
+.chip:hover{color:var(--mist);border-color:var(--acc2);background:rgba(168,85,247,.22)}
+
+#se{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+#se svg{width:min(52vw,250px);height:auto;overflow:visible;filter:drop-shadow(0 0 22px rgba(168,85,247,.45))}
+#se .ln{animation:scan 4.0s ease-in-out infinite alternate}
+@keyframes scan{from{transform:translateY(-58px)}to{transform:translateY(58px)}}
+#se .mono{margin-top:12px;color:var(--mist)}
+.scan-note{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;background:rgba(11,4,20,.78);border:1px solid var(--line-strong);font:400 10.5px var(--mono);color:var(--acc2)}
+
+/* Scene 5: 3D Perspective Feature Cards */
+.card{width:min(330px,82vw);background:rgba(11,4,20,.84);border:1px solid var(--line-strong);border-radius:16px;padding:18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.card h3{margin:0 0 6px;font:700 19px/1.15 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.card p{margin:0 0 12px;color:var(--dim);font-size:13.5px;line-height:1.45}
+/* 3D carousel: every card is anchored to the stage centre (shared vanishing point); position/tilt/depth/blur are driven by scroll in cardFlow() */
+#c1,#c2,#c3{left:50%;top:50%;right:auto;bottom:auto;transform-origin:0 0;width:min(264px,calc(100vw - 24px));height:var(--ch,264px);padding:15px 16px;display:flex;flex-direction:column;justify-content:space-between;background:rgba(8,3,15,.22);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#c1>.btn,#c2>.btn,#c3>.btn{align-self:flex-start}
+#c1 h3,#c2 h3,#c3 h3{font-size:16.5px;margin:0}
+#c1 p,#c2 p,#c3 p{font-size:12.5px;margin:0}
+#c1 p,#c3 p{font-size:13px;line-height:1.55}
+#c3 p{font-size:13.5px;line-height:1.6}
+#c1 .tier-strip{margin:0;gap:5px}
+#c2 .sim-box{margin:0;padding:8px}
+#c2 .sim-read{font-size:11.5px;margin-top:4px}
+#c2 .caveat-micro{font-size:10.5px;margin-top:3px}
+.tier-strip{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+.tier-pill{display:inline-flex;align-items:center;font:500 10.5px var(--mono);padding:3px 8px;border-radius:99px;border:1px solid transparent;white-space:nowrap}
+.t-sup{color:var(--st-sup);background:var(--st-sup-bg);border-color:rgba(110,231,183,.3)}
+.t-par{color:var(--st-par);background:var(--st-par-bg);border-color:rgba(252,211,77,.3)}
+.t-con{color:var(--st-con);background:var(--st-con-bg);border-color:rgba(253,164,175,.3)}
+.t-uns{color:var(--st-uns);background:var(--st-uns-bg);border-color:rgba(192,132,252,.35)}
+.t-unv{color:var(--st-unv);background:var(--st-unv-bg);border-color:rgba(148,163,184,.3)}
+.sim-box{margin:8px 0 12px;padding:10px;border-radius:10px;background:rgba(5,2,9,.55);border:1px solid var(--line)}
+.sim-box label{display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--dim);margin-bottom:6px}
+.sim-box input[type=range]{width:100%;accent-color:var(--acc)}
+.sim-read{font-size:12px;color:var(--acc2);margin-top:6px;line-height:1.35}
+.caveat-micro{font-size:11px;color:var(--muted);margin-top:4px;font-style:italic}
+
+/* Scene 6: Toolkit, Agents & 10 Lab Algorithms Hub */
+#sg{left:0;right:0;top:50%;transform:translateY(-50%);padding:0 clamp(14px,5vw,72px);text-align:center}
+#sg h2{margin:6px 0 14px;font:500 clamp(26px,4vw,52px)/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.045em}
+.hub-shell{max-width:1100px;margin:0 auto;background:rgba(11,4,20,.84);border:1px solid var(--line-strong);border-radius:18px;padding:16px;backdrop-filter:blur(14px);text-align:left}
+.hub-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.hub-tabs button{background:transparent;border:1px solid var(--line);border-radius:99px;padding:6px 14px;font:500 12.5px "Instrument Sans",sans-serif;color:var(--dim);transition:all .15s}
+.hub-tabs button.on{background:rgba(168,85,247,.3);border-color:var(--acc2);color:var(--mist)}
+.gr4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.gr4 .mini-card{background:rgba(19,8,36,.75);border:1px solid var(--line);border-radius:12px;padding:14px}
+.gr4 .tl{height:48px;border-radius:8px;margin-bottom:10px;background:linear-gradient(135deg,rgba(168,85,247,.42),rgba(5,2,9,.2)),repeating-linear-gradient(90deg,rgba(216,180,254,.18) 0 1px,transparent 1px 14px),repeating-linear-gradient(0deg,rgba(216,180,254,.18) 0 1px,transparent 1px 14px)}
+.gr4 h3{margin:0 0 5px;font:700 15.5px "Bricolage Grotesque",sans-serif}
+.gr4 p{margin:0;font-size:12.5px;color:var(--dim)}
+
+/* Architecture Flow Diagram */
+.flow-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:center}
+.flow-col{display:flex;flex-direction:column;gap:8px}
+.flow-node{background:rgba(19,8,36,.85);border:1px solid var(--line-strong);border-radius:10px;padding:10px 12px;font-size:12px}
+.flow-node b{display:block;font:700 13px "Bricolage Grotesque",sans-serif;color:var(--mist);margin-bottom:2px}
+.flow-node span{color:var(--dim);font-size:11.5px}
+.flow-node.orch{border-color:var(--acc);background:rgba(168,85,247,.2)}
+.flow-note{margin-top:10px;font-size:12px;color:var(--muted)}
+
+/* 10 Lab Algorithms Grid */
+.lab-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.lab-item{background:rgba(19,8,36,.75);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px}
+.lab-item b{display:block;color:var(--mist);margin-bottom:4px;font-size:12.5px}
+.lab-tag{display:inline-block;font:500 9.5px var(--mono);padding:2px 6px;border-radius:99px;text-transform:uppercase;letter-spacing:.05em}
+.lt-core{background:var(--st-sup-bg);color:var(--st-sup)}
+.lt-opt{background:var(--st-par-bg);color:var(--st-par)}
+.lt-cond{background:var(--st-uns-bg);color:var(--st-uns)}
+.lt-no{background:var(--st-unv-bg);color:var(--st-unv)}
+
+/* Scene 7: Safeguards & CTA */
+#sh{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:min(92vw,760px)}
+#sh h2{margin:6px 0 10px;font:500 clamp(32px,6vw,84px)/.98 "Bricolage Grotesque",sans-serif;letter-spacing:-.05em}
+#sh p{margin:0 0 18px;color:var(--dim);font-size:15.5px}
+.safeguard-strip{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+.safeguard-strip span{font:400 11px var(--mono);padding:6px 11px;border-radius:99px;background:rgba(11,4,20,.8);border:1px solid var(--line);color:var(--dim)}
+
+/* Scene 8: Academic Footer */
+#sf{left:clamp(16px,6vw,90px);right:clamp(16px,6vw,90px);top:50%;transform:translateY(-50%);display:grid;grid-template-columns:1.3fr 1fr 1fr 1.1fr;gap:22px;background:rgba(11,4,20,.72);border:1px solid var(--line);border-radius:18px;padding:28px;backdrop-filter:blur(12px)}
+#sf b.brand{display:block;font:800 clamp(26px,3.6vw,48px)/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.045em;color:var(--mist);margin-bottom:6px}
+#sf small.sub{display:block;font:300 clamp(20px,2.8vw,34px)/1.05 "Bricolage Grotesque",sans-serif;color:var(--muted);letter-spacing:-.035em}
+#sf ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:13.5px;color:var(--dim)}
+#sf button.link{background:none;border:0;padding:0;color:var(--mist);text-decoration:underline;text-decoration-color:var(--line-strong);font-size:13.5px;text-align:left}
+#sf button.link:hover{color:var(--acc2)}
+#sf h4{margin:0 0 10px;font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--acc2)}
+
+/* Fallback notice */
+#fb{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:var(--dim);z-index:2;pointer-events:none}
+
+/* Interactive Workspace Modal */
+.modal-backdrop{position:fixed;inset:0;z-index:40;background:rgba(3,1,7,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:clamp(10px,2.5vw,28px)}
+.modal-backdrop.open{display:flex}
+.modal{width:min(1120px,100%);max-height:92vh;background:var(--panel);border:1px solid var(--line-strong);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.75)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--line);background:rgba(19,8,36,.7)}
+.modal-head h2{margin:0;font:700 20px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.modal-head small{display:block;font:400 11px var(--mono);color:var(--muted);margin-top:2px}
+.icon-close{background:rgba(168,85,247,.16);border:1px solid var(--line-strong);color:var(--mist);border-radius:99px;width:36px;height:36px;font-size:18px;display:grid;place-items:center}
+.icon-close:hover{background:rgba(168,85,247,.35)}
+.modal-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 22px;border-bottom:1px solid var(--line);background:rgba(5,2,9,.45)}
+.modal-tabs button{background:transparent;border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-size:13px;color:var(--dim)}
+.modal-tabs button.on{background:rgba(168,85,247,.28);border-color:var(--acc2);color:var(--mist);font-weight:600}
+.modal-body{padding:20px 22px;overflow-y:auto;flex:1}
+
+/* Dropzone & Topic Form */
+.dropzone{border:2px dashed var(--line-strong);border-radius:16px;padding:34px 20px;text-align:center;background:rgba(19,8,36,.45);transition:border-color .2s,background .2s;cursor:pointer}
+.dropzone.drag{border-color:var(--acc2);background:rgba(168,85,247,.18)}
+.dropzone h3{margin:0 0 6px;font:700 18px "Bricolage Grotesque",sans-serif}
+.dropzone p{margin:0 0 14px;color:var(--dim);font-size:14px}
+.err-msg{margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--st-con-bg);border:1px solid rgba(253,164,175,.4);color:var(--st-con);font-size:13px;display:none}
+.ok-msg{margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--st-sup-bg);border:1px solid rgba(110,231,183,.35);color:var(--st-sup);font-size:13px;display:none}
+.form-label{display:block;font:500 12px var(--mono);color:var(--acc2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.topic-textarea{width:100%;min-height:86px;border-radius:12px;border:1px solid var(--line-strong);background:rgba(5,2,9,.7);color:var(--mist);padding:12px 14px;font-size:14.5px;resize:vertical}
+.q-preview{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(19,8,36,.7);border:1px solid var(--line)}
+.q-preview h4{margin:0 0 8px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--acc2)}
+.q-terms{display:flex;gap:6px;flex-wrap:wrap}
+.q-terms span{font:400 11.5px var(--mono);padding:3px 9px;border-radius:99px;background:rgba(168,85,247,.16);color:var(--mist);border:1px solid var(--line)}
+
+/* Pipeline Progress View */
+.pipeline{display:grid;gap:8px;margin-top:14px}
+.pipe-step{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;background:rgba(19,8,36,.55);border:1px solid var(--line);font-size:13.5px}
+.pipe-step.active{border-color:var(--acc2);background:rgba(168,85,247,.2)}
+.pipe-step.done{border-color:rgba(110,231,183,.35);background:rgba(110,231,183,.08)}
+.pipe-step.skipped{border-color:rgba(252,211,77,.35);background:rgba(252,211,77,.07);opacity:.9}
+.pipe-status{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+
+/* Report View */
+.report-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:rgba(19,8,36,.8);border:1px solid var(--line);margin-bottom:14px}
+.report-bar h3{margin:0;font:700 16px "Bricolage Grotesque",sans-serif}
+.report-actions{display:flex;gap:6px;flex-wrap:wrap}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.subtabs button{background:rgba(5,2,9,.55);border:1px solid var(--line);border-radius:99px;padding:6px 13px;font-size:12.5px;color:var(--dim)}
+.subtabs button.on{background:var(--acc);border-color:var(--acc2);color:#fff;font-weight:600}
+
+.preview-banner{padding:10px 14px;border-radius:10px;background:rgba(168,85,247,.14);border:1px solid var(--line-strong);font-size:12.5px;color:var(--acc2);margin-bottom:14px}
+.paper-card{padding:14px;border-radius:12px;background:rgba(19,8,36,.65);border:1px solid var(--line);margin-bottom:10px}
+.paper-card h4{margin:0 0 4px;font:700 15px "Bricolage Grotesque",sans-serif;color:var(--mist)}
+.paper-meta{font:400 11.5px var(--mono);color:var(--dim);margin-bottom:6px}
+.paper-card p{margin:0 0 8px;font-size:13px;color:var(--dim)}
+.paper-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.paper-tags span{font:400 11px var(--mono);padding:2px 8px;border-radius:99px;background:rgba(5,2,9,.6);border:1px solid var(--line);color:var(--acc2)}
+.paper-link{margin-left:auto;font:500 11.5px var(--mono);color:var(--acc2);text-decoration:underline}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:rgba(5,2,9,.45)}
+table.rtbl{width:100%;border-collapse:collapse;font-size:12.5px;min-width:740px}
+table.rtbl th,table.rtbl td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.rtbl th{background:rgba(19,8,36,.9);color:var(--acc2);font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+table.rtbl tr:last-child td{border-bottom:0}
+.nlfl{display:inline-block;padding:2px 7px;border-radius:99px;font:500 10px var(--mono);background:var(--st-par-bg);color:var(--st-par);border:1px solid rgba(252,211,77,.35)}
+
+.check-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.check-card{padding:14px;border-radius:12px;background:rgba(19,8,36,.65);border:1px solid var(--line);font-size:13px}
+.check-card h4{margin:0 0 6px;font:700 14px "Bricolage Grotesque",sans-serif;color:var(--mist)}
+
+.hist-item{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:rgba(19,8,36,.65);border:1px solid var(--line);margin-bottom:8px}
+.hist-item h4{margin:0 0 2px;font:700 14.5px "Bricolage Grotesque",sans-serif}
+.hist-item small{font:400 11px var(--mono);color:var(--dim)}
+
+/* Text-in-front depth: soft dark scrim + shadow so copy reads above the ball and rings */
+.cap h2,.cap p,.cap .mono,#sd h2,#sd p,#sd .mono,#sh h2,#sh p,#sh .mono,#sg h2,#sg>.mono,#hp p,#hp .hero-note,.hw,.al h2,.al p,.card h3,.card p{text-shadow:0 2px 16px rgba(5,2,9,.95),0 0 4px rgba(5,2,9,.85),0 0 28px rgba(5,2,9,.7)}
+.cap h2,#sd h2,#sh h2,#sg h2,.hw{color:#fff}
+.hw b{color:#fff}
+.cap p,#sd p,#sh p,#hp p,.al p,.card p{color:#e2d4f5}
+.cap::before,#sd::before,#sh::before,#hl::before,#hr::before,#hp::before,#sg::before{content:"";position:absolute;inset:-34px -56px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,rgba(5,2,9,.82) 0%,rgba(5,2,9,.55) 48%,rgba(5,2,9,0) 74%)}
+.al,.card{background:rgba(8,3,15,.92);box-shadow:0 24px 60px rgba(0,0,0,.7),0 0 0 1px rgba(216,180,254,.18)}
+.hub-shell{background:rgba(8,3,15,.92);box-shadow:0 24px 60px rgba(0,0,0,.7)}
+#sf{background:rgba(8,3,15,.88)}
+/* Responsive */
+@media(max-width:899px){
+  .hw{font-size:clamp(26px,6.2vw,42px)}
+  #hl{left:0;right:0;top:calc(78px + env(safe-area-inset-top,0px));max-width:none;width:100%;padding:0 20px;text-align:center;transform:none}
+  #hr{left:0;right:0;top:calc(78px + clamp(32px,7.2vw,48px) + env(safe-area-inset-top,0px));max-width:none;width:100%;padding:0 20px;text-align:center;transform:none}
+  #hp{top:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));left:16px;right:16px;max-width:520px;margin:0 auto;text-align:center}
+  #hp .hero-ctas{justify-content:center}
+  #hp p{margin-bottom:12px}
+}
+@media(max-width:899px) and (max-height:679px){
+  #hp p{display:none}
+}
+@media(max-width:379px){
+  #hp .hero-ctas{flex-direction:column;align-items:stretch}
+}
+@media(max-width:860px){
+  .al{top:auto;bottom:calc(80px + env(safe-area-inset-bottom,0px));transform:none;padding:14px;width:calc(100vw - 28px);left:14px}
+  .al h2{font-size:clamp(20px,6vw,28px)}
+  .al p{font-size:13.5px}
+  #sd{top:auto;bottom:calc(82px + env(safe-area-inset-bottom,0px));transform:none;width:calc(100vw - 28px);left:14px}
+  #sd h2{font-size:clamp(24px,7vw,38px)}
+  .card{padding:14px;width:min(320px,calc(100vw - 24px))}
+  .gr4,.flow-grid,.check-grid{grid-template-columns:1fr 1fr}
+  .lab-grid{grid-template-columns:repeat(2,1fr)}
+  #sf{grid-template-columns:1fr 1fr;padding:18px;gap:14px}
+  #sf>div:first-child{grid-column:1/-1}
+  .dock button{padding:7px 10px;font-size:12px}
+  .pill{padding:7px 11px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{
+  #stage,#spacer,.modal-head,.modal-tabs,.report-actions,.subtabs{display:none!important}
+  body{background:#fff!important;color:#000!important}
+  .modal-backdrop{position:static!important;display:block!important;background:#fff!important;padding:0!important}
+  .modal{max-height:none!important;border:none!important;box-shadow:none!important;background:#fff!important;color:#000!important}
+  .paper-card,.check-card,.tbl-wrap{border-color:#ccc!important;background:#fff!important;color:#000!important}
+  table.rtbl th,table.rtbl td{color:#000!important;border-color:#ccc!important;background:#fff!important}
+}
+/* Account portal + personal dashboard */
+#authGate,#userDashboard{position:fixed;inset:0;z-index:1000;overflow:auto;background:radial-gradient(ellipse at 18% 12%,rgba(116,45,177,.25),transparent 38%),radial-gradient(ellipse at 85% 85%,rgba(73,25,122,.18),transparent 42%),#050209;color:#f1e8ff;font-family:"Instrument Sans",system-ui,sans-serif}
+#authGate{display:none;place-items:center;padding:24px}
+.auth-shell{width:min(100%,980px);min-height:600px;display:grid;grid-template-columns:1.05fr .95fr;border:1px solid rgba(216,180,254,.32);border-radius:26px;overflow:hidden;background:rgba(11,4,20,.92);box-shadow:0 30px 100px #0009}
+.auth-intro{padding:54px 46px;background:linear-gradient(145deg,rgba(116,45,177,.34),rgba(11,4,20,.12));display:flex;flex-direction:column;justify-content:space-between}
+.auth-brand{font:800 23px "Bricolage Grotesque",sans-serif}.auth-brand small{display:block;font:11px var(--mono);color:#c5a8e8;letter-spacing:.12em;margin-top:5px}
+.auth-intro h1{font:700 clamp(34px,4vw,52px)/1.03 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;margin:50px 0 14px}
+.auth-intro p{color:#c9b8df;max-width:390px;line-height:1.7}
+.auth-points{display:grid;gap:12px;color:#d8c8eb;font-size:13px}.auth-points span:before{content:"✦";color:#d8b4fe;margin-right:10px}
+.auth-panel{padding:52px 44px;display:flex;flex-direction:column;justify-content:center}
+.auth-panel h2{font:700 29px "Bricolage Grotesque",sans-serif;margin:0 0 7px}.auth-sub{color:#a98fc8;font-size:14px;margin:0 0 26px}
+.auth-tabs{display:flex;gap:7px;margin-bottom:22px}.auth-tabs button{flex:1;border:1px solid #382052;background:#140824;color:#bda8d4;border-radius:12px;padding:11px}.auth-tabs button.active{background:#54217e;color:white;border-color:#d8b4fe}
+.auth-field{display:block;margin:0 0 15px}.auth-field span{display:block;font:11px var(--mono);color:#d8b4fe;text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px}
+.auth-field input{width:100%;padding:13px 14px;border:1px solid #382052;background:#08030f;border-radius:11px;color:#fff;outline:none}.auth-field input:focus{border-color:#d8b4fe;box-shadow:0 0 0 3px #a855f72b}
+.auth-submit{width:100%;border:0;border-radius:12px;background:#f1e8ff;color:#180629;padding:14px;font-weight:700;margin-top:7px}.auth-submit:hover{background:#d8b4fe}
+.auth-message{min-height:20px;color:#fda4af;font-size:13px;margin-top:12px}.auth-note{font-size:11px;color:#8f7aa8;line-height:1.5;margin-top:20px}
+#userDashboard{display:none;padding:26px clamp(16px,4vw,58px) 60px}
+.dash-wrap{max-width:1400px;margin:auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:26px;align-items:start}.dash-sidebar{position:sticky;top:22px;align-self:start;padding:18px 13px;border:1px solid #382052;border-radius:18px;background:linear-gradient(160deg,rgba(23,10,39,.98),rgba(8,3,14,.98));min-height:calc(100vh - 52px)}.dash-side-brand{font:800 17px "Bricolage Grotesque",sans-serif;padding:7px 10px 20px;border-bottom:1px solid #2c1646;margin-bottom:16px}.dash-side-brand small{display:block;font:9px var(--mono);color:#b8a2d8;letter-spacing:.1em;margin-top:4px}.dash-nav-label{font:9px var(--mono);letter-spacing:.14em;color:#806b98;padding:8px 10px}.dash-nav{display:grid;gap:6px}.dash-nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:#cbb8df;font-size:13px;cursor:pointer}.dash-nav button:hover,.dash-nav button.active{background:#a855f724;border-color:#563777;color:#fff}.dash-nav .nav-ico{width:20px;text-align:center;color:#d8b4fe;font-size:16px}.dash-nav-spacer{height:14px}.dash-main{min-width:0}.dash-account{display:none;margin-top:18px}.dash-account .dash-card{max-width:680px}.dash-top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:50px}
+.dash-brand{font:800 21px "Bricolage Grotesque",sans-serif}.dash-brand small{display:block;font:10px var(--mono);color:#b8a2d8;letter-spacing:.12em}
+.dash-actions{display:flex;gap:9px;flex-wrap:wrap}.dash-btn{border:1px solid #4a2c67;border-radius:99px;background:#160a25;color:#eee1ff;padding:10px 16px}.dash-btn.primary{background:#f1e8ff;color:#180629;border-color:transparent;font-weight:700}
+.dash-welcome{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:28px}.dash-welcome .eyebrow{font:11px var(--mono);color:#d8b4fe;letter-spacing:.14em;text-transform:uppercase}.dash-welcome h1{font:700 clamp(32px,5vw,54px)/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;margin:9px 0}.dash-welcome p{color:#b8a2d8;margin:0}
+.dash-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0 34px}.dash-stat,.dash-card{background:linear-gradient(145deg,rgba(23,10,39,.95),rgba(10,4,17,.95));border:1px solid #382052;border-radius:17px;padding:20px}.dash-stat small{font:10px var(--mono);color:#b8a2d8;text-transform:uppercase;letter-spacing:.1em}.dash-stat strong{display:block;font:700 32px "Bricolage Grotesque",sans-serif;margin-top:8px}
+.dash-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:30px 0 14px}.dash-section-head h2{font:700 22px "Bricolage Grotesque",sans-serif;margin:0}.dash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.dash-card h3{font:700 17px "Bricolage Grotesque",sans-serif;margin:8px 0}.dash-card p{font-size:13px;color:#b8a2d8;line-height:1.55;min-height:42px}.dash-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#a855f72b;color:#e9d5ff;font-size:19px}
+.dash-card button{border:1px solid #69428b;background:#1c0b2d;color:#f1e8ff;border-radius:10px;padding:9px 13px;font-size:12px}.dash-history{display:grid;gap:9px}.dash-history-item{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 15px;border:1px solid #382052;background:#10071c;border-radius:12px}.dash-history-item small{display:block;color:#a98fc8;margin-top:4px}
+.dash-empty{border:1px dashed #563777;border-radius:14px;padding:24px;text-align:center;color:#a98fc8;font-size:13px}
+.dash-footer{margin-top:40px;padding-top:20px;border-top:1px solid #2c1646;color:#826b9d;font:10px var(--mono)}
+body.portal-locked #stage,body.portal-locked #spacer,body.portal-locked #modalBackdrop{display:none!important}
+body.portal-dashboard #stage,body.portal-dashboard #spacer,body.portal-dashboard #modalBackdrop{display:none!important}
+@media(max-width:900px){.dash-wrap{grid-template-columns:1fr;gap:14px}.dash-sidebar{position:relative;top:auto;min-height:0;padding:10px}.dash-side-brand{display:none}.dash-nav-label{display:none}.dash-nav{display:flex;overflow-x:auto;gap:5px}.dash-nav button{width:auto;white-space:nowrap;flex:0 0 auto;padding:10px}.dash-nav-spacer{display:none}}
+@media(max-width:760px){.auth-shell{grid-template-columns:1fr;min-height:0}.auth-intro{padding:28px}.auth-intro h1{margin:28px 0 10px;font-size:34px}.auth-points{display:none}.auth-panel{padding:30px 25px}.dash-stats{grid-template-columns:1fr 1fr}.dash-grid{grid-template-columns:1fr}.dash-welcome{display:block}.dash-top{margin-bottom:35px}}
+
+
+
+
+/* LANDING-THEME LAYER — auth + dashboard share the landing page's violet glass look
+   (ink background, glass panels, soft lilac borders, pill controls, Bricolage + Sometype Mono) */
+#authGate,#userDashboard{
+  background:radial-gradient(ellipse at 50% 42%,#11061e 0%,var(--ink) 64%)!important;
+  color:var(--mist);
+}
+#authGate:before,#userDashboard:before{content:"";position:fixed;width:42vw;height:42vw;min-width:280px;min-height:280px;right:-12vw;top:-18vw;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(168,85,247,.22),transparent 68%);filter:blur(8px);animation:portalGlow 9s ease-in-out infinite}
+#authGate:after,#userDashboard:after{content:"";position:fixed;width:34vw;height:34vw;min-width:240px;min-height:240px;left:-12vw;bottom:-20vw;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(216,180,254,.14),transparent 70%);animation:portalGlow 11s ease-in-out infinite reverse}
+@keyframes portalGlow{0%,100%{transform:translate3d(0,0,0) scale(1);opacity:.55}50%{transform:translate3d(3vw,-2vh,0) scale(1.12);opacity:.9}}
+@keyframes portalRise{from{opacity:0;transform:translateY(26px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes portalSlide{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:translateX(0)}}
+
+/* ---- Auth ---- */
+.auth-shell{
+  position:relative;z-index:1;width:min(100%,1040px);min-height:0;
+  border:1px solid var(--line-strong)!important;border-radius:20px!important;
+  background:rgba(8,3,15,.92)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 30px 90px rgba(0,0,0,.75)!important;animation:portalRise .7s cubic-bezier(.2,.8,.2,1) both;
+}
+.auth-intro{
+  position:relative;overflow:hidden;padding:clamp(28px,4vw,52px)!important;
+  background:linear-gradient(145deg,rgba(168,85,247,.22),rgba(11,4,20,.4))!important;
+  border-right:1px solid var(--line);
+}
+.auth-intro:after{content:"";position:absolute;width:220px;height:220px;right:-85px;bottom:-95px;border:1px solid rgba(216,180,254,.35);border-radius:50%;box-shadow:0 0 0 22px rgba(216,180,254,.035),0 0 0 46px rgba(216,180,254,.025);pointer-events:none}
+.auth-brand{font:800 20px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.auth-brand small,.dash-side-brand small,.dash-brand small{color:var(--dim)!important;font:400 10px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.auth-intro h1,.dash-welcome h1{
+  font:500 clamp(34px,4.4vw,56px)/1.04 "Bricolage Grotesque",sans-serif!important;
+  letter-spacing:-.04em!important;text-transform:none!important;text-shadow:none!important;color:#fff;
+}
+.auth-intro h1 span{color:var(--acc2)!important}
+.auth-intro p,.auth-sub,.dash-welcome p,.dash-card p{color:var(--dim)!important}
+.auth-points{color:var(--dim)}
+.auth-points span:before{color:var(--acc2)!important}
+.auth-panel{padding:clamp(26px,4vw,48px)!important;min-width:0;animation:portalRise .75s .12s both}
+.auth-panel h2{font:700 28px/1.12 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.auth-tabs{gap:8px;padding:5px;border:1px solid var(--line);border-radius:99px;background:rgba(5,2,9,.55)}
+.auth-tabs button{
+  flex:1;min-height:40px;padding:9px 14px!important;border:0!important;border-radius:99px!important;box-shadow:none!important;
+  background:transparent!important;color:var(--dim)!important;font-weight:500;font-size:13px;transition:background .38s ease,color .38s ease!important;
+}
+.auth-tabs button:hover{color:var(--mist)!important;transform:none}
+.auth-tabs button.active{background:rgba(168,85,247,.32)!important;color:var(--mist)!important}
+.auth-field span{font:500 11px var(--mono);color:var(--acc2)!important;letter-spacing:.12em}
+.auth-field input{
+  background:rgba(5,2,9,.7)!important;border:1px solid var(--line-strong)!important;border-radius:12px!important;
+  box-shadow:none!important;color:var(--mist);padding:13px 14px;transition:border-color .2s,box-shadow .2s;
+}
+.auth-field input::placeholder{color:var(--muted)}
+.auth-field input:focus{border-color:var(--acc2)!important;box-shadow:0 0 0 3px rgba(168,85,247,.25)!important;outline:none!important;transform:none}
+.auth-submit{
+  display:flex;align-items:center;justify-content:center;min-height:46px;
+  background:var(--mist)!important;color:#14052a!important;border:1px solid transparent!important;border-radius:99px!important;
+  box-shadow:none!important;font-weight:600!important;font-size:14px;transition:transform .35s ease,background .38s ease!important;
+}
+.auth-submit:hover{background:var(--acc2)!important;transform:translateY(-1px)}
+.auth-submit:active{transform:none}
+.auth-message{color:var(--st-con)}
+.auth-note{color:var(--muted)}
+
+/* ---- Dashboard ---- */
+#userDashboard{padding:clamp(16px,2.5vw,34px) clamp(14px,3vw,42px) 48px!important;isolation:isolate}
+.dash-wrap{width:100%;max-width:1480px;grid-template-columns:minmax(205px,238px) minmax(0,1fr)!important;gap:clamp(16px,2vw,28px)!important;align-items:start}
+.dash-sidebar,.dash-top,.dash-welcome,.dash-stat,.dash-card,.dash-panel,.dash-history-item{
+  border:1px solid var(--line-strong)!important;border-radius:16px!important;
+  background:rgba(8,3,15,.92)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 0 1px rgba(216,180,254,.08)!important;
+}
+.dash-sidebar{
+  min-width:0;height:fit-content;max-height:calc(100vh - 40px);overflow-y:auto;top:20px;padding:16px 12px!important;
+  animation:portalSlide .5s ease both;
+}
+.dash-side-brand{font:800 17px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;border-bottom-color:var(--line)!important}
+.dash-nav-label{color:var(--muted)!important;font:400 10px var(--mono);letter-spacing:.14em}
+.dash-nav{gap:6px!important}
+.dash-nav button{
+  min-width:0;min-height:42px;padding:10px 12px!important;border:0!important;border-radius:99px!important;box-shadow:none!important;
+  background:transparent!important;color:var(--dim)!important;font-weight:500!important;font-size:13px;line-height:1.25;white-space:normal;
+  transition:background .38s ease,color .38s ease,transform .2s!important;
+}
+.dash-nav button:hover{background:rgba(168,85,247,.16)!important;color:var(--mist)!important;transform:translateX(3px)}
+.dash-nav button.active{background:rgba(168,85,247,.32)!important;color:var(--mist)!important}
+.dash-nav .nav-ico{flex:0 0 20px;color:var(--acc2)!important}
+.dash-main{min-width:0;width:100%;animation:portalRise .55s ease both}
+.dash-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin:0 0 22px!important;padding:14px 18px}
+.dash-brand{font:800 20px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;min-width:180px}
+.dash-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.dash-btn{
+  display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 18px!important;
+  border:1px solid var(--line-strong)!important;border-radius:99px!important;box-shadow:none!important;
+  background:rgba(11,4,20,.72)!important;color:var(--mist)!important;font-weight:500!important;font-size:13px;line-height:1.2;white-space:normal;
+  transition:background .38s ease,border-color .38s ease,transform .35s ease!important;
+}
+.dash-btn:hover{background:rgba(168,85,247,.22)!important;border-color:var(--acc2)!important;transform:none}
+.dash-btn.primary{background:var(--mist)!important;color:#14052a!important;border-color:transparent!important;font-weight:600!important}
+.dash-btn.primary:hover{background:var(--acc2)!important;transform:translateY(-1px)}
+.dash-btn:active{transform:none}
+.dash-welcome{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;margin:0 0 22px!important;padding:22px 24px;
+  background:linear-gradient(120deg,rgba(168,85,247,.2),rgba(8,3,15,.92) 70%)!important;
+}
+.dash-welcome>div{min-width:0;flex:1 1 340px}
+.dash-welcome h1{overflow-wrap:anywhere}
+.dash-welcome .dash-btn{flex:0 0 auto}
+.dash-welcome .eyebrow,.dash-section-head .mono{font:400 11px var(--mono);color:var(--acc2)!important;letter-spacing:.14em;font-weight:400}
+.dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important;margin:0 0 26px!important}
+.dash-stat{padding:18px!important;animation:portalRise .55s ease both}
+.dash-stat:nth-child(2){animation-delay:.08s}.dash-stat:nth-child(3){animation-delay:.16s}
+.dash-stat small{color:var(--dim)!important;font:500 10.5px var(--mono);letter-spacing:.12em}
+.dash-stat strong{color:var(--acc2)!important;font:700 34px "Bricolage Grotesque",sans-serif;overflow-wrap:anywhere;animation:none}
+.dash-section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:26px 0 14px!important;padding:0 0 10px;border-bottom:1px solid var(--line)}
+.dash-section-head h2{font:500 clamp(20px,2.2vw,26px)/1.2 "Bricolage Grotesque",sans-serif;letter-spacing:-.03em;text-transform:none}
+.dash-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important;align-items:stretch}
+.dash-card{
+  display:flex;flex-direction:column;align-items:flex-start;padding:18px!important;
+  animation:portalRise .55s ease both;transition:transform .2s,border-color .2s,background .2s!important;
+}
+.dash-card:nth-child(2){animation-delay:.08s}.dash-card:nth-child(3){animation-delay:.16s}
+.dash-card:hover{transform:translateY(-4px);border-color:var(--acc2)!important}
+.dash-card h3{font:700 17px/1.25 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;color:var(--mist)}
+.dash-card p{flex:1 1 auto;min-height:0!important;margin:0 0 18px}
+.dash-card button,.dash-account .dash-card button{
+  display:inline-flex;align-items:center;justify-content:center;min-height:38px;max-width:100%;padding:8px 16px;
+  border:1px solid var(--line-strong)!important;border-radius:99px!important;background:rgba(11,4,20,.65)!important;color:var(--mist)!important;
+  font-size:12.5px;font-weight:500;line-height:1.2;white-space:normal;text-align:center;transition:background .38s ease,border-color .38s ease;
+}
+.dash-card button:hover{background:rgba(168,85,247,.25)!important;border-color:var(--acc2)!important}
+.dash-icon{width:40px;height:40px;border-radius:12px!important;background:rgba(168,85,247,.2)!important;color:var(--acc2)!important;border:1px solid var(--line-strong)}
+.dash-lower-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(250px,.75fr)!important;gap:14px!important;margin-top:16px!important;align-items:stretch}
+.dash-panel{padding:18px!important}
+.dash-panel h3{margin:0 0 14px;font:700 17px/1.25 "Bricolage Grotesque",sans-serif;text-transform:none;letter-spacing:-.02em}
+.pipeline-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto!important;align-items:center;gap:10px!important;padding:12px 0;border-bottom:1px solid var(--line)}
+.pipeline-row:last-child{border-bottom:0}
+.pipeline-num{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:rgba(168,85,247,.2)!important;border:1px solid var(--line-strong)!important;color:var(--acc2)!important;font:500 11px var(--mono)}
+.pipeline-row b{display:block;font-size:13px;color:var(--mist)}
+.pipeline-row small{display:block;line-height:1.4;color:var(--dim);font-size:11.5px}
+.pipeline-state{font:500 10px var(--mono);color:var(--acc2)!important;letter-spacing:.08em;white-space:nowrap}
+.dash-tip{padding:14px;border-radius:12px;background:rgba(19,8,36,.75)!important;border:1px solid var(--line);border-left:3px solid var(--acc)!important;color:#e2d4f5!important;font-size:13px;line-height:1.6}
+.dash-tip+.dash-tip{margin-top:10px;border-left-color:var(--acc2)!important}
+.dash-history{display:grid;gap:9px;min-width:0}
+.dash-history-item{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;min-width:0;padding:13px 16px;animation:portalRise .35s ease both;box-shadow:none!important}
+.dash-history-item>*{min-width:0;overflow-wrap:anywhere}
+.dash-history-item small{color:var(--dim)}
+.dash-empty{border:1px dashed var(--line-strong)!important;border-radius:14px;color:var(--dim)!important;background:rgba(11,4,20,.5)}
+.dash-footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)!important;color:var(--muted)!important;font:400 10.5px var(--mono);letter-spacing:.08em;line-height:1.6}
+.dash-account{margin-top:18px}
+.dash-account .dash-card{max-width:760px}
+
+/* ---- Responsive ---- */
+@media(max-width:1050px){
+  .dash-wrap{grid-template-columns:1fr!important}
+  .dash-sidebar{position:relative;top:auto;max-height:none;overflow:visible}
+  .dash-side-brand,.dash-nav-label,.dash-nav-spacer{display:none}
+  .dash-nav{display:flex;flex-wrap:wrap}
+  .dash-nav button{flex:1 1 145px;width:auto}
+}
+@media(max-width:760px){
+  #authGate{place-items:start center;padding:14px}
+  .auth-shell{grid-template-columns:1fr!important;width:min(100%,560px)}
+  .auth-intro{padding:24px!important;border-right:0;border-bottom:1px solid var(--line)}
+  .auth-intro h1{font-size:clamp(30px,8vw,40px)!important;margin:22px 0 10px!important}
+  .auth-points{display:grid;gap:8px;font-size:12px}
+  .auth-panel{padding:24px!important}
+  .dash-top{align-items:flex-start}
+  .dash-actions{justify-content:flex-start;width:100%}
+  .dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .dash-grid,.dash-lower-grid{grid-template-columns:1fr!important}
+  .dash-welcome{padding:17px!important}
+  .dash-welcome .dash-btn{width:100%}
+  .pipeline-row{grid-template-columns:30px minmax(0,1fr)!important}
+  .pipeline-state{grid-column:2}
+}
+@media(max-width:420px){
+  .dash-stats{gap:9px!important}.dash-stat{padding:13px!important}
+  .dash-nav button,.dash-actions .dash-btn{flex:1 1 100%}
+  .auth-tabs button{padding:9px 7px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #authGate:before,#authGate:after,#userDashboard:before,#userDashboard:after,
+  .auth-shell,.auth-panel,.dash-main,.dash-sidebar,.dash-stat,.dash-card,.dash-history-item{animation:none!important}
+  .dash-card:hover,.dash-nav button:hover{transform:none}
+}
+
+
+/* ---- Dashboard inner pages: topic, PDF audit, saved reports, report, account ---- */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dash-page{min-width:0;animation:portalRise .45s ease both}
+.page-head{
+  display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 16px;padding:22px 24px;
+  border:1px solid var(--line-strong);border-radius:16px;
+  background:linear-gradient(120deg,rgba(168,85,247,.2),rgba(8,3,15,.92) 70%);
+  box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 0 1px rgba(216,180,254,.08);
+}
+.page-head>div:first-child{min-width:0;flex:1 1 320px}
+.crumb{font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--acc2)}
+.page-head h1{margin:8px 0 6px;font:500 clamp(28px,3.6vw,44px)/1.06 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;color:#fff}
+.page-head p{margin:0;max-width:46em;color:var(--dim);font-size:14.5px;line-height:1.55}
+.page-head-actions{display:flex;gap:10px;flex-wrap:wrap}
+.page-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,.85fr);gap:14px;align-items:start}
+.page-stack{display:grid;gap:14px;min-width:0}
+.dash-panel.work{padding:20px!important;min-width:0}
+.dash-btn.sm{min-height:34px;padding:6px 14px!important;font-size:12px}
+.dash-btn.danger,.dash-card button.danger{color:var(--st-con)!important;border-color:rgba(253,164,175,.4)!important}
+.dash-btn.danger:hover{background:var(--st-con-bg)!important;border-color:var(--st-con)!important}
+.dash-section-head .dash-btn{margin-left:auto}
+
+/* sidebar user chip + counts */
+.user-chip{display:flex;align-items:center;gap:10px;min-width:0;margin:0 0 14px;padding:10px;border:1px solid var(--line);border-radius:14px;background:rgba(19,8,36,.6)}
+.user-chip>div{min-width:0}
+.user-chip b{display:block;font-size:13px;color:var(--mist);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-chip small{display:block;font:400 10.5px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar{flex:0 0 auto;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,var(--acc),#6d28d9);color:#fff;font:700 24px "Bricolage Grotesque",sans-serif;border:1px solid var(--line-strong)}
+.avatar.sm{width:34px;height:34px;font-size:15px}
+.nav-count{margin-left:auto;font:500 10.5px var(--mono);background:rgba(168,85,247,.28);color:var(--acc2);padding:2px 7px;border-radius:99px;line-height:1.2}
+
+/* tier legend */
+.tier-list{display:grid;gap:10px}
+.tier-list>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.tier-list small{color:var(--dim);font-size:12px;line-height:1.4}
+
+/* saved reports */
+.hist-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px;padding:12px 14px!important}
+.search{flex:1 1 220px;min-width:0}
+.search input,.sel{
+  width:100%;min-height:40px;padding:9px 16px;border:1px solid var(--line-strong);border-radius:99px;
+  background:rgba(5,2,9,.7);color:var(--mist);font-size:13px;outline:none;transition:border-color .2s,box-shadow .2s;
+}
+.sel{width:auto;appearance:none;-webkit-appearance:none;padding-right:16px;cursor:pointer}
+.sel option{background:#0b0414;color:var(--mist)}
+.search input::placeholder{color:var(--muted)}
+.search input:focus,.sel:focus{border-color:var(--acc2);box-shadow:0 0 0 3px rgba(168,85,247,.25)}
+.seg{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:99px;background:rgba(5,2,9,.55)}
+.seg button{border:0;border-radius:99px;background:transparent;color:var(--dim);padding:7px 14px;font-size:12.5px;font-weight:500;transition:background .38s ease,color .38s ease}
+.seg button:hover{color:var(--mist)}
+.seg button.on{background:rgba(168,85,247,.32);color:var(--mist)}
+.hist-count{margin:0 0 10px;padding:0 4px;color:var(--dim)!important}
+.rep-list{display:grid;gap:10px}
+.rep-row{
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 16px;
+  border:1px solid var(--line-strong);border-radius:16px;background:rgba(8,3,15,.92);
+  transition:border-color .2s,transform .2s;animation:portalRise .35s ease both;
+}
+.rep-row:hover{border-color:var(--acc2);transform:translateY(-2px)}
+.rep-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:rgba(168,85,247,.2);border:1px solid var(--line-strong);color:var(--acc2);font-size:19px}
+.rep-main{min-width:0}
+.rep-main h3{margin:0 0 6px;font:700 16px/1.25 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;color:var(--mist);overflow-wrap:anywhere}
+.rep-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:400 11px var(--mono);color:var(--dim)}
+.rep-badge{padding:2px 9px;border-radius:99px;border:1px solid var(--line-strong);background:rgba(168,85,247,.16);color:var(--acc2);font:500 10.5px var(--mono)}
+.rep-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.rep-empty{padding:34px 20px;text-align:center;border:1px dashed var(--line-strong);border-radius:16px;background:rgba(11,4,20,.5);color:var(--dim)}
+.rep-empty h3{margin:0 0 6px;font:700 18px "Bricolage Grotesque",sans-serif;color:var(--mist)}
+.rep-empty p{margin:0 0 16px;font-size:14px}
+.rep-empty .hero-ctas{justify-content:center}
+
+/* recent topics */
+.topic-recent{display:grid;gap:8px}
+.topic-recent button{width:100%;text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(19,8,36,.65);color:var(--mist);font-size:13px;line-height:1.35;transition:border-color .2s,background .2s}
+.topic-recent button:hover{border-color:var(--acc2);background:rgba(168,85,247,.2)}
+.topic-recent small{display:block;margin-top:2px;font:400 10.5px var(--mono);color:var(--dim)}
+.muted-note{margin:0;color:var(--dim);font-size:13px;line-height:1.5}
+
+/* account */
+.acct-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.acct-id{display:flex;align-items:center;gap:14px;margin:0 0 18px}
+.acct-id h3{margin:0 0 4px}
+.acct-id small{color:var(--dim)}
+.auth-field input:disabled{opacity:.65;cursor:not-allowed}
+.form-msg{min-height:18px;margin-top:10px;font-size:12.5px}
+.form-msg.err{color:var(--st-con)}
+.form-msg.ok{color:var(--st-sup)}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px;color:var(--dim)}
+.kv b{font:700 20px "Bricolage Grotesque",sans-serif;color:var(--acc2)}
+.acct-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.acct-note{margin:0;color:var(--dim);font-size:13.5px;line-height:1.55}
+.danger-zone{border-color:rgba(253,164,175,.35)!important}
+
+/* toast + confirm */
+.dash-toast{position:fixed;left:50%;bottom:24px;z-index:1300;transform:translate(-50%,16px);opacity:0;pointer-events:none;max-width:calc(100vw - 32px);padding:11px 20px;border:1px solid var(--line-strong);border-radius:99px;background:rgba(8,3,15,.96);color:var(--mist);font-size:13px;box-shadow:0 20px 50px rgba(0,0,0,.6);transition:opacity .25s,transform .25s}
+.dash-toast.show{opacity:1;transform:translate(-50%,0)}
+.confirm-backdrop{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(3,1,7,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.confirm-backdrop.open{display:flex}
+.confirm-box{width:min(420px,100%);padding:24px;border:1px solid var(--line-strong);border-radius:18px;background:var(--panel);box-shadow:0 30px 90px rgba(0,0,0,.75)}
+.confirm-box h3{margin:0 0 8px;font:700 19px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.confirm-box p{margin:0 0 20px;color:var(--dim);font-size:14px;line-height:1.55}
+.confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+
+@media(max-width:1050px){
+  .page-grid,.acct-grid{grid-template-columns:1fr}
+  .user-chip{display:none}
+}
+@media(max-width:760px){
+  .page-head{padding:18px!important}
+  .page-head-actions,.page-head-actions .dash-btn{width:100%}
+  .hist-bar{align-items:stretch}
+  .seg{width:100%}.seg button{flex:1}
+  .sel{width:100%}
+  .rep-row{grid-template-columns:44px minmax(0,1fr)}
+  .rep-actions{grid-column:1/-1;justify-content:flex-start}
+}
+@media(prefers-reduced-motion:reduce){.dash-page,.rep-row{animation:none!important}.rep-row:hover{transform:none}.dash-toast{transition:none}}
+@media print{
+  body.portal-dashboard #userDashboard{position:static!important;overflow:visible!important;background:#fff!important;padding:0!important}
+  #userDashboard:before,#userDashboard:after,.dash-sidebar,.page-head,.dash-toast,.confirm-backdrop,
+  #dashHomePage,#dashTopicPage,#dashPdfPage,#dashHistoryPage,#dashAccountPanel{display:none!important}
+  .dash-wrap{display:block!important}
+  #dashReportPage,#dashReportPage .dash-panel{display:block!important;border:0!important;box-shadow:none!important;background:#fff!important;padding:0!important}
+  #dashReportPage *{color:#000!important;border-color:#ccc!important;box-shadow:none!important;text-shadow:none!important}
+}
+
+/* ---- Auth: fit the viewport + 3D scene ---- */
+#authGate{
+  place-items:start center!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(min-content,1fr);
+  padding:16px!important;overflow:auto;
+}
+.auth-shell{
+  margin:auto;width:min(100%,1040px);min-height:0!important;grid-template-rows:minmax(0,1fr);
+  height:max(min(720px,calc(100vh - 32px)),520px);
+  height:max(min(720px,calc(100dvh - 32px)),520px);
+  transform:perspective(1400px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+  transition:transform .25s ease-out;will-change:transform;
+  animation:portalRise .7s cubic-bezier(.2,.8,.2,1) backwards!important;
+}
+.auth-intro,.auth-panel{min-height:0}
+.auth-intro{
+  display:flex;flex-direction:column;justify-content:space-between;gap:10px;
+  padding:clamp(20px,4vh,44px) clamp(24px,3.4vw,44px)!important;
+}
+.auth-intro>*:not(.auth-3d){position:relative;z-index:1}
+.auth-intro h1{margin:clamp(8px,2vh,22px) 0 8px!important;font-size:clamp(28px,min(4.2vw,6vh),52px)!important}
+.auth-intro p{margin:0;font-size:clamp(13px,1.9vh,15px);line-height:1.55}
+.auth-points{gap:clamp(6px,1.2vh,10px);font-size:12.5px}
+.auth-3d{position:relative;flex:1 1 0;min-height:90px;margin:0 -10px;z-index:1}
+.auth-3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+
+.auth-panel{
+  padding:clamp(20px,4vh,44px) clamp(24px,3.4vw,44px)!important;
+  overflow-y:auto;justify-content:flex-start!important;
+}
+.auth-panel>:first-child{margin-top:auto}
+.auth-panel>:last-child{margin-bottom:auto}
+.auth-panel h2{font-size:clamp(22px,3.6vh,28px)}
+.auth-sub{margin:0 0 clamp(12px,2.4vh,22px)!important}
+.auth-tabs{margin-bottom:clamp(12px,2.2vh,20px)}
+.auth-field{margin:0 0 clamp(8px,1.6vh,14px)}
+.auth-field input{padding:clamp(10px,1.7vh,13px) 14px}
+.auth-submit{margin-top:4px}
+.auth-note{margin-top:clamp(10px,2vh,18px);font-size:10.5px}
+
+/* CSS-only 3D fallback (shown until / unless the WebGL scene starts) */
+.fb3d{position:absolute;inset:0;display:grid;place-items:center;perspective:700px}
+.auth-3d.has-gl .fb3d{display:none}
+.fb3d i{position:absolute;width:min(46%,150px);aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(216,180,254,.6);animation:fbSpin 9s linear infinite}
+.fb3d i:nth-child(1){--a:20deg}
+.fb3d i:nth-child(2){--a:70deg;animation-duration:12s;border-color:rgba(168,85,247,.7)}
+.fb3d i:nth-child(3){--a:115deg;animation-duration:15s;animation-direction:reverse}
+.fb3d b{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,#fff,rgba(216,180,254,.8) 40%,transparent 72%);box-shadow:0 0 34px 10px rgba(168,85,247,.55)}
+@keyframes fbSpin{from{transform:rotateX(var(--a)) rotateY(0)}to{transform:rotateX(var(--a)) rotateY(360deg)}}
+
+@media(max-height:640px){.auth-points,.auth-note{display:none}}
+@media(max-height:560px){.auth-intro p{display:none}}
+@media(max-width:760px){
+  .auth-shell{height:auto!important;transform:none!important;grid-template-rows:auto;grid-template-columns:1fr!important}
+  .auth-intro{padding:12px 20px 4px!important;gap:0}
+  .auth-intro .mono,.auth-intro p,.auth-points{display:none}
+  .auth-intro h1{font-size:26px!important;margin:4px 0 0!important}
+  .auth-3d{flex:none;height:84px;margin:0}
+  .auth-panel{overflow:visible;padding:16px 20px 18px!important}
+  .auth-panel>:first-child{margin-top:0}
+  .auth-sub{display:none}
+  .auth-panel h2{margin-bottom:12px}
+  .auth-tabs{margin-bottom:12px}
+  .auth-note{margin-top:10px;line-height:1.4}
+}
+@media(max-width:760px) and (max-height:700px){.auth-3d{display:none}}
+@media(prefers-reduced-motion:reduce){.auth-shell{transform:none!important;transition:none!important}}
+
+/* ---- Sidebar alignment: top edge = header top edge, bottom edge = page bottom margin ---- */
+#userDashboard{--dpad:clamp(16px,2.5vw,34px)}
+@media(min-width:1051px){
+  #userDashboard{padding-bottom:var(--dpad)!important}
+  .dash-sidebar{
+    position:sticky;top:0!important;align-self:start;
+    display:flex;flex-direction:column;min-height:0!important;
+    height:calc(100vh - 2*var(--dpad));
+    height:calc(100dvh - 2*var(--dpad));
+    max-height:none;overflow-y:auto;
+  }
+  .dash-nav{gap:4px!important}
+  .dash-nav button{min-height:40px}
+  .dash-nav-spacer{flex:1 1 auto;height:auto;min-height:8px}
+  .user-chip{margin-bottom:10px}
+}
+
+/* ---- Stacked layout (tablet / phone): sidebar becomes one compact, scrollable menu row above the header ---- */
+@media(max-width:1050px){
+  .dash-sidebar{
+    display:flex;flex-direction:row;align-items:center;gap:6px;height:auto!important;min-height:0!important;max-height:none!important;
+    padding:8px!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  }
+  .dash-sidebar::-webkit-scrollbar{display:none}
+  .dash-side-brand,.dash-nav-label,.dash-nav-spacer,.user-chip{display:none!important}
+  .dash-nav{display:flex;flex-direction:row;flex-wrap:nowrap;gap:4px!important;overflow:visible;flex:0 0 auto}
+  .dash-nav+.dash-nav-spacer+.dash-nav-label+.dash-nav{margin-left:6px;padding-left:10px;border-left:1px solid var(--line)}
+  .dash-nav button{flex:0 0 auto!important;width:auto;white-space:nowrap!important;min-height:38px;padding:8px 14px!important}
+  .dash-nav button:hover{transform:none}
+  .dash-wrap{gap:14px!important}
+}
+</style>
+</head>
+<body>
+
+<div id="authGate">
+  <div class="auth-shell">
+    <section class="auth-intro">
+      <div class="auth-brand">ResearchLabs AI<small>AI RESEARCH PAPER AGENT</small></div>
+      <div><div class="mono">Your research, organized</div><h1>Think deeper.<br><span style="color:#d8b4fe">Research smarter.</span></h1><p>A dedicated workspace to explore research topics, audit papers, compare studies and trace claims to evidence.</p></div>
+      <div class="auth-3d" id="auth3d" aria-hidden="true"><div class="fb3d"><i></i><i></i><i></i><b></b></div><canvas id="authGL"></canvas></div>
+      <div class="auth-points"><span>Personal workspace for each account</span><span>Saved reports and research history</span><span>PDF audit and topic discovery modes</span></div>
+    </section>
+    <section class="auth-panel">
+      <h2 id="authHeading">Welcome back</h2><p class="auth-sub" id="authSub">Sign in to open your personal research dashboard.</p>
+      <div class="auth-tabs"><button type="button" id="loginTab" class="active">Sign in</button><button type="button" id="registerTab">Create account</button></div>
+      <form id="authForm">
+        <label class="auth-field" id="nameField" style="display:none"><span>Full name</span><input id="authName" autocomplete="name" placeholder="Your name"></label>
+        <label class="auth-field"><span>Email address</span><input id="authEmail" type="email" required autocomplete="username" placeholder="you@example.com"></label>
+        <label class="auth-field"><span>Password</span><input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+        <button class="auth-submit" id="authSubmit" type="submit">Sign in to dashboard →</button>
+        <div class="auth-message" id="authMessage" role="alert"></div>
+      </form>
+      <button type="button" class="pill" id="authBack" style="align-self:flex-start">← Back to landing page</button>
+      <div class="auth-note">Prototype authentication: accounts and passwords are stored in this browser only. This is suitable for a local UI demonstration, not production security or multi-device access.</div>
+    </section>
+  </div>
+</div>
+<div id="userDashboard">
+  <div class="dash-wrap">
+    <aside class="dash-sidebar" aria-label="Dashboard navigation">
+      <div class="dash-side-brand">ResearchLabs AI<small>RESEARCH PORTAL</small></div>
+      <div class="user-chip"><span class="avatar sm" id="navAvatar" aria-hidden="true">R</span><div><b id="navUserName">Researcher</b><small id="navUserEmail"></small></div></div>
+      <div class="dash-nav-label">WORKSPACE</div>
+      <nav class="dash-nav">
+        <button type="button" class="active" data-nav="dashboard"><span class="nav-ico">⌂</span>Dashboard</button>
+        <button type="button" data-nav="topic"><span class="nav-ico">⌕</span>Explore a topic</button>
+        <button type="button" data-nav="pdf"><span class="nav-ico">▤</span>PDF audit</button>
+        <button type="button" data-nav="history"><span class="nav-ico">▥</span>Saved reports<span class="nav-count" id="navHistCount">0</span></button>
+        <button type="button" data-nav="activity"><span class="nav-ico">◷</span>History</button>
+      </nav>
+      <div class="dash-nav-spacer"></div>
+      <div class="dash-nav-label">ACCOUNT</div>
+      <nav class="dash-nav">
+        <button type="button" data-nav="account"><span class="nav-ico">◉</span>My account</button>
+        <button type="button" data-nav="logout"><span class="nav-ico">⇥</span>Sign out</button>
+      </nav>
+    </aside>
+
+    <main class="dash-main">
+
+      <!-- ============ Dashboard home ============ -->
+      <div id="dashHomePage" class="dash-page">
+        <section class="dash-welcome"><div><div class="eyebrow">Your private workspace</div><h1>Welcome, <span id="dashUserName">Researcher</span>.</h1><p>Pick up where you left off or start a new research journey.</p></div><button class="dash-btn primary" data-go="topic" type="button">＋ Start new research</button></section>
+        <section class="dash-stats"><div class="dash-stat"><small>Saved reports</small><strong id="dashReportCount">0</strong></div><div class="dash-stat"><small>PDF audits</small><strong id="dashPdfCount">0</strong></div><div class="dash-stat"><small>Topic discoveries</small><strong id="dashTopicCount">0</strong></div></section>
+        <div class="dash-section-head"><h2>Research workspace</h2><span class="mono">TOOLS</span></div>
+        <section class="dash-grid">
+          <article class="dash-card"><div class="dash-icon">⌕</div><h3>Explore a topic</h3><p>Start with a research question or keywords. Discover related literature and potential research gaps.</p><button data-go="topic" type="button">Explore topic →</button></article>
+          <article class="dash-card"><div class="dash-icon">▤</div><h3>Audit a paper</h3><p>Upload a PDF draft for structured review, study comparison and claim verification.</p><button data-go="pdf" type="button">Upload PDF →</button></article>
+          <article class="dash-card"><div class="dash-icon">◷</div><h3>Research history</h3><p>Return to reports you saved in this account's personal history.</p><button data-go="history" type="button">View saved history →</button></article>
+        </section>
+        <section class="dash-lower-grid" aria-label="Research workflow and guidance">
+          <div class="dash-panel">
+            <h3>Your research workflow</h3>
+            <div class="pipeline-row"><span class="pipeline-num">01</span><div><b>Define a research question</b><small>Start with a topic, idea or draft paper.</small></div><span class="pipeline-state">START</span></div>
+            <div class="pipeline-row"><span class="pipeline-num">02</span><div><b>Discover related studies</b><small>Explore connected scholarly literature.</small></div><span class="pipeline-state">DISCOVER</span></div>
+            <div class="pipeline-row"><span class="pipeline-num">03</span><div><b>Compare evidence</b><small>Review claims, sources and research gaps.</small></div><span class="pipeline-state">ANALYZE</span></div>
+            <div class="pipeline-row"><span class="pipeline-num">04</span><div><b>Save your findings</b><small>Keep reports in this account's history.</small></div><span class="pipeline-state">SAVE</span></div>
+          </div>
+          <div class="dash-panel">
+            <h3>Workspace notes</h3>
+            <div class="dash-tip">Your saved reports are associated with the account currently signed in on this browser.</div>
+            <div class="dash-tip">Use Explore a topic to begin a literature discovery, or PDF audit to review an existing paper.</div>
+          </div>
+        </section>
+        <div class="dash-section-head"><h2>Recent saved reports</h2><button class="dash-btn sm" data-go="history" type="button">View all →</button></div>
+        <section id="dashRecent" class="dash-history"><div class="dash-empty">No saved reports yet. Start a topic discovery or PDF audit and save its report to see it here.</div></section>
+        <div class="dash-footer">RESEARCHLABS AI · INDIVIDUAL ACCOUNT VIEW · DATA STORED LOCALLY IN THIS BROWSER</div>
+      </div>
+
+      <!-- ============ Explore a topic ============ -->
+      <div id="dashTopicPage" class="dash-page" style="display:none">
+        <header class="page-head">
+          <div><div class="crumb">Workspace / Mode B</div><h1>Explore a topic</h1><p>Start from a research question or a few keywords. No PDF is needed: we expand your query, discover related studies, compare them and suggest where the gaps might be.</p></div>
+          <div class="page-head-actions"><button class="dash-btn" data-go="dashboard" type="button">← Dashboard</button></div>
+        </header>
+        <div class="page-grid">
+          <section class="dash-panel work" aria-label="Topic discovery"><div id="mountTopic"></div></section>
+          <aside class="page-stack">
+            <div class="dash-panel">
+              <h3>What happens when you run it</h3>
+              <div class="pipeline-row"><span class="pipeline-num">01</span><div><b>Expand the query</b><small>Synonyms and search phrases.</small></div><span class="pipeline-state">EXPAND</span></div>
+              <div class="pipeline-row"><span class="pipeline-num">02</span><div><b>Discover and rank</b><small>Find the closest related studies.</small></div><span class="pipeline-state">FIND</span></div>
+              <div class="pipeline-row"><span class="pipeline-num">03</span><div><b>Compare studies</b><small>Questions, datasets and metrics.</small></div><span class="pipeline-state">COMPARE</span></div>
+              <div class="pipeline-row"><span class="pipeline-num">04</span><div><b>Check consistency</b><small>Cross-check citations and claims.</small></div><span class="pipeline-state">VERIFY</span></div>
+              <div class="pipeline-row"><span class="pipeline-num">05</span><div><b>Write the report</b><small>Literature map and gap suggestions.</small></div><span class="pipeline-state">REPORT</span></div>
+              <div class="dash-tip" style="margin-top:12px">PDF extraction is skipped in this mode, so you never wait on a document scan.</div>
+            </div>
+            <div class="dash-panel">
+              <h3>Recent topics</h3>
+              <div id="recentTopics"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- ============ PDF audit ============ -->
+      <div id="dashPdfPage" class="dash-page" style="display:none">
+        <header class="page-head">
+          <div><div class="crumb">Workspace / Mode A</div><h1>Audit a paper</h1><p>Upload a draft PDF for a structured review: extracted claims, related studies, a side-by-side comparison and a five-tier evidence check.</p></div>
+          <div class="page-head-actions"><button class="dash-btn" data-go="dashboard" type="button">← Dashboard</button></div>
+        </header>
+        <div class="page-grid">
+          <section class="dash-panel work" aria-label="PDF audit"><div id="mountPdf"></div></section>
+          <aside class="page-stack">
+            <div class="dash-panel">
+              <h3>Five-tier claim check</h3>
+              <div class="tier-list">
+                <div><span class="tier-pill t-sup">Supported</span><small>Matches a passage in an accessible source.</small></div>
+                <div><span class="tier-pill t-par">Partially</span><small>Some support, with differences or caveats.</small></div>
+                <div><span class="tier-pill t-con">Contradicted</span><small>A source states something that conflicts.</small></div>
+                <div><span class="tier-pill t-uns">Unsupported</span><small>No support found. This is not proof it is false.</small></div>
+                <div><span class="tier-pill t-unv">Unverifiable</span><small>The source could not be accessed.</small></div>
+              </div>
+            </div>
+            <div class="dash-panel">
+              <h3>Before you upload</h3>
+              <div class="dash-tip">PDF files only, up to 25 MB. Text-based PDFs work best.</div>
+              <div class="dash-tip">Preview mode: the file is only checked for type and size in your browser, and the report that follows is an illustrative sample.</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- ============ Saved reports ============ -->
+      <div id="dashActivityPage" class="dash-page" style="display:none">
+        <header class="page-head">
+          <div><div class="crumb">Workspace / History</div><h1>History</h1><p>Topics you explored and PDFs you uploaded on this browser, including those without a saved report.</p></div>
+        </header>
+        <div class="rep-list" id="activityRows"></div>
+      </div>
+
+      <div id="dashHistoryPage" class="dash-page" style="display:none">
+        <header class="page-head">
+          <div><div class="crumb">Workspace / Saved reports</div><h1>Saved reports</h1><p>Every report you save is kept here, separately for each account on this browser. Reopen it, download it or remove it.</p></div>
+          <div class="page-head-actions"><button class="dash-btn" data-go="topic" type="button">＋ New topic</button><button class="dash-btn primary" data-go="pdf" type="button">＋ New PDF audit</button></div>
+        </header>
+        <div class="dash-panel hist-bar">
+          <label class="search"><span class="sr-only">Search saved reports</span><input type="search" id="histSearch" placeholder="Search saved reports…" autocomplete="off"></label>
+          <div class="seg" id="histFilter" role="group" aria-label="Filter by type">
+            <button type="button" class="on" data-f="all">All</button>
+            <button type="button" data-f="pdf">PDF audits</button>
+            <button type="button" data-f="topic">Topics</button>
+          </div>
+          <select id="histSort" class="sel" aria-label="Sort reports">
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+            <option value="az">Title A–Z</option>
+          </select>
+          <button class="dash-btn sm danger" id="histClear" type="button">Clear all</button>
+        </div>
+        <div class="mono hist-count" id="histSummary" aria-live="polite"></div>
+        <div id="histRows" class="rep-list"></div>
+      </div>
+
+      <!-- ============ Report ============ -->
+      <div id="dashReportPage" class="dash-page" style="display:none">
+        <header class="page-head">
+          <div><div class="crumb">Workspace / Report</div><h1>Research report</h1><p>Review the findings below, then save the report or export it.</p></div>
+          <div class="page-head-actions"><button class="dash-btn" data-go="history" type="button">← Saved reports</button><button class="dash-btn primary" data-go="topic" type="button">＋ New analysis</button></div>
+        </header>
+        <section class="dash-panel work" aria-label="Report"><div id="mountReport"></div></section>
+      </div>
+
+      <!-- ============ My account ============ -->
+      <div id="dashAccountPanel" class="dash-page" style="display:none">
+        <header class="page-head">
+          <div><div class="crumb">Account / Profile</div><h1>My account</h1><p>Manage your profile and password, and export or clear the research data kept in this browser.</p></div>
+          <div class="page-head-actions"><button class="dash-btn" data-go="dashboard" type="button">← Dashboard</button></div>
+        </header>
+        <div class="acct-grid">
+          <section class="dash-panel" aria-labelledby="acctProfileH">
+            <div class="acct-id"><span class="avatar" id="acctAvatar" aria-hidden="true">R</span><div><h3 id="acctProfileH">Profile</h3><small class="mono" id="acctSince"></small></div></div>
+            <form id="profileForm" novalidate>
+              <label class="auth-field"><span>Full name</span><input id="accName" autocomplete="name" placeholder="Your name"></label>
+              <label class="auth-field"><span>Email address</span><input id="accEmail" disabled></label>
+              <button class="dash-btn primary" type="submit">Save changes</button>
+              <div class="form-msg" id="profileMsg" role="status"></div>
+            </form>
+          </section>
+          <section class="dash-panel" aria-labelledby="acctPwH">
+            <h3 id="acctPwH">Password</h3>
+            <form id="pwForm" novalidate>
+              <label class="auth-field"><span>Current password</span><input id="pwCur" type="password" autocomplete="current-password"></label>
+              <label class="auth-field"><span>New password</span><input id="pwNew" type="password" autocomplete="new-password" placeholder="At least 6 characters"></label>
+              <label class="auth-field"><span>Confirm new password</span><input id="pwNew2" type="password" autocomplete="new-password"></label>
+              <button class="dash-btn primary" type="submit">Update password</button>
+              <div class="form-msg" id="pwMsg" role="status"></div>
+            </form>
+          </section>
+          <section class="dash-panel" aria-labelledby="acctDataH">
+            <h3 id="acctDataH">Your data</h3>
+            <div class="kv"><span>Saved reports</span><b id="acctReports">0</b></div>
+            <div class="kv"><span>PDF audits</span><b id="acctPdf">0</b></div>
+            <div class="kv"><span>Topic discoveries</span><b id="acctTopic">0</b></div>
+            <div class="acct-actions">
+              <button class="dash-btn sm" id="acctExport" type="button">Export all reports (.json)</button>
+              <button class="dash-btn sm danger" id="acctClear" type="button">Clear saved reports</button>
+            </div>
+            <div class="dash-tip" style="margin-top:14px">Everything is stored in this browser only. Clearing site data removes it.</div>
+          </section>
+          <section class="dash-panel danger-zone" aria-labelledby="acctSessH">
+            <h3 id="acctSessH">Session and account</h3>
+            <p class="acct-note">Sign out to return to the landing page. Deleting your account removes your login and every saved report from this browser.</p>
+            <div class="acct-actions">
+              <button class="dash-btn sm danger" id="acctDelete" type="button">Delete account</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <div class="dash-toast" id="dashToast" role="status" aria-live="polite"></div>
+  <div class="confirm-backdrop" id="confirmBox" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfBody">
+    <div class="confirm-box">
+      <h3 id="cfTitle">Are you sure?</h3>
+      <p id="cfBody"></p>
+      <div class="confirm-actions"><button class="dash-btn" id="cfNo" type="button">Cancel</button><button class="dash-btn danger" id="cfYes" type="button">Confirm</button></div>
+    </div>
+  </div>
+</div>
+
+
+
+<div id="spacer"></div>
+
+<div id="stage">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="beam" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+  <div id="fb">Interactive Canvas fallback active — all stories, algorithms, and workspace features are ready.</div>
+
+  <!-- Top Persistent Header -->
+  <header class="top">
+    <a class="logo" href="#top" id="lg">ResearchLabs AI<small>AI Research Paper Agent</small></a>
+    <div class="top-actions">
+      <button class="pill primary" id="btnOpenTop" type="button"><span id="entryLabel">Sign in / Sign up</span> <i></i></button>
+    </div>
+  </header>
+
+  <!-- Scene 1: Split Hero -->
+  <div class="sc" id="hl"><h1 class="hw"><b>Is your</b><br>paper</h1></div>
+  <div class="sc" id="hr"><div class="hw">really<br><b>new?</b></div></div>
+  <div class="sc" id="hp">
+    <p>Explore a topic from scratch or evaluate an existing paper — compare studies, check evidence, and trace every claim to real sources.</p>
+    <div class="hero-ctas">
+      <button class="btn" id="btnHeroPdf" type="button">Upload a Paper <i></i></button>
+      <button class="btn o" id="btnHeroTopic" type="button">Explore a Topic</button>
+    </div>
+    <div class="hero-note">Qualified evidence-based review — never a single-score verdict.</div>
+  </div>
+
+  <!-- Scene 2: Starfield & Semantic Neighborhoods -->
+  <div class="sc cap" id="sb">
+    <span class="mono">Scholarly discovery</span>
+    <h2>Every paper becomes a point of light.</h2>
+    <p>Broad coverage across connected scholarly databases and academic APIs.</p>
+  </div>
+  <div class="sc cap" id="sc">
+    <span class="mono">Semantic neighborhoods</span>
+    <h2>Similar papers sit close together.</h2>
+    <p>Your paper or topic enters the network and related studies light up.</p>
+  </div>
+
+  <!-- Scene 3: 4 Live Algorithm Cards -->
+  <div class="sc al" id="sa1">
+    <span class="mono">Algorithm 1 · KNN (k = 8)</span>
+    <h2>Watch KNN search</h2>
+    <p>A circle grows from your paper. Every study it touches joins the list, nearest first, until it finds the 8 closest neighbors.</p>
+    <span class="alg-badge">Recommended Core</span>
+    <div class="alg-steps">
+      <button type="button" class="on" data-jump=".23">1. KNN</button>
+      <button type="button" data-jump=".34">2. K-Means</button>
+      <button type="button" data-jump=".46">3. Queue</button>
+      <button type="button" data-jump=".56">4. BFS</button>
+    </div>
+  </div>
+  <div class="sc al" id="sa2">
+    <span class="mono">Algorithm 2 · K-Means (k = 5)</span>
+    <h2>Watch K-Means sort topics</h2>
+    <p>Five centers begin in one corner. Every paper joins its closest center, then each center moves to the middle of its group iteratively.</p>
+    <span class="alg-badge">Recommended Core</span>
+    <div class="alg-steps">
+      <button type="button" data-jump=".23">1. KNN</button>
+      <button type="button" class="on" data-jump=".34">2. K-Means</button>
+      <button type="button" data-jump=".46">3. Queue</button>
+      <button type="button" data-jump=".56">4. BFS</button>
+    </div>
+  </div>
+  <div class="sc al" id="sa3">
+    <span class="mono">Algorithm 3 · Priority Queue</span>
+    <h2>Watch the queue rank papers</h2>
+    <p>Candidates enter a best-first queue scored by relevance. The strongest match always leaves first so only top papers are read in full.</p>
+    <span class="alg-badge">Recommended Core</span>
+    <div class="alg-steps">
+      <button type="button" data-jump=".23">1. KNN</button>
+      <button type="button" data-jump=".34">2. K-Means</button>
+      <button type="button" class="on" data-jump=".46">3. Queue</button>
+      <button type="button" data-jump=".56">4. BFS</button>
+    </div>
+  </div>
+  <div class="sc al" id="sa4">
+    <span class="mono">Algorithm 4 · BFS (3 Hops)</span>
+    <h2>Watch BFS follow citations</h2>
+    <p>From your paper, BFS expands across citation links hop by hop. It complements—but does not replace—scholarly search APIs.</p>
+    <span class="alg-badge opt">Optional / Limited</span>
+    <div class="alg-steps">
+      <button type="button" data-jump=".23">1. KNN</button>
+      <button type="button" data-jump=".34">2. K-Means</button>
+      <button type="button" data-jump=".46">3. Queue</button>
+      <button type="button" class="on" data-jump=".56">4. BFS</button>
+    </div>
+  </div>
+
+  <!-- Scene 4: Dual Mode Workspace & Scanner Reticle -->
+  <div class="sc" id="sd">
+    <span class="mono">Analyze, discover, verify</span>
+    <h2>Know your idea, its neighbors and its evidence. All in one place.</h2>
+    <p>Upload a draft PDF for a structured audit, or start with just a research topic and let the workspace expand your search.</p>
+    <div class="hero-ctas">
+      <button class="btn" id="btnSdPdf" type="button">Upload a PDF (Mode A) <i></i></button>
+      <button class="btn o" id="btnSdSample" type="button">Run Sample Report</button>
+    </div>
+    <form class="inline-topic" id="inlineTopicForm">
+      <input type="text" id="inlineTopicInput" placeholder="Or enter a topic, e.g., Hallucination detection in LLMs" aria-label="Enter a research topic">
+      <button class="btn sm" type="submit">Explore Topic</button>
+    </form>
+    <div class="chips">
+      <button type="button" class="chip" data-topic="Hallucination detection in LLMs">Hallucination detection in LLMs</button>
+      <button type="button" class="chip" data-topic="Efficient long-context transformers">Efficient long-context transformers</button>
+    </div>
+  </div>
+
+  <div class="sc" id="se">
+    <svg viewBox="0 0 200 240" fill="none" stroke="#d8b4fe" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+      <path d="M10 50V14h36M154 14h36v36M190 190v36h-36M46 226H10v-36"/>
+      <rect x="58" y="52" width="84" height="116" rx="8" stroke-width="2"/>
+      <path d="M74 82h52M74 100h52M74 118h36M74 136h44" stroke-width="2" opacity=".7"/>
+      <path class="ln" d="M40 120h120" stroke="#fff" stroke-width="3"/>
+    </svg>
+    <div class="mono" id="sdt">PDF SCAN</div>
+    <div class="scan-note">Mode A: PDF Extraction &nbsp;|&nbsp; Mode B: Skips PDF Scan</div>
+  </div>
+
+  <!-- Scene 5: 3D Perspective Feature Cards -->
+  <div class="sc card" id="c1">
+    <h3>5-Tier Evidence &amp; Claim Checking</h3>
+    <p>Every claim is mapped to real passages and source locations:</p>
+    <div class="tier-strip">
+      <span class="tier-pill t-sup">Supported</span>
+      <span class="tier-pill t-par">Partially</span>
+      <span class="tier-pill t-con">Contradicted</span>
+      <span class="tier-pill t-uns">Unsupported</span>
+      <span class="tier-pill t-unv">Unverifiable</span>
+    </div>
+    <button class="btn o sm" type="button" id="btnC1">See how it works</button>
+  </div>
+
+  <div class="sc card" id="c2">
+    <h3>Qualified Overlap Review</h3>
+    <p>Explore how mean neighbor similarity maps to overlap bands:</p>
+    <div class="sim-box">
+      <label for="simSlider"><span>Mean Similarity</span><span id="simVal">64%</span></label>
+      <input type="range" id="simSlider" min="20" max="95" value="64">
+      <div class="sim-read" id="simBand">Moderate Overlap — explore shared benchmarks &amp; differences.</div>
+      <div class="caveat-micro">Similarity is not proof of plagiarism or lack of originality.</div>
+    </div>
+    <button class="btn sm" type="button" id="btnC2">Try Workspace <i></i></button>
+  </div>
+
+  <div class="sc card" id="c3">
+    <h3>Orchestrator + 6 Specialist Agents</h3>
+    <p>Dual-path routing across <em>Paper Analysis, Research Discovery, Evidence, Comparison, Verification,</em> and <em>Review &amp; Report</em>.</p>
+    <button class="btn o sm" type="button" id="btnC3">View Workflow</button>
+  </div>
+
+  <!-- Scene 6: Toolkit, Agents & 10 Lab Algorithms Hub -->
+  <div class="sc" id="sg">
+    <span class="mono">Architecture &amp; toolkit</span>
+    <h2>Everything a paper needs, in one place.</h2>
+    <div class="hub-shell">
+      <div class="hub-tabs" role="tablist" aria-label="Toolkit views">
+        <button type="button" class="on" data-hub="toolkit" role="tab">Toolkit</button>
+        <button type="button" data-hub="agents" role="tab">Agents &amp; Flow</button>
+        <button type="button" data-hub="labs" role="tab">Lab Algorithms (10)</button>
+      </div>
+      <div id="hub-toolkit" class="hub-pane">
+        <div class="gr4">
+          <div class="mini-card"><div class="tl"></div><h3>Dual-Mode Input</h3><p>Upload a PDF draft or explore a topic from scratch with query expansion.</p></div>
+          <div class="mini-card"><div class="tl"></div><h3>Side-by-Side Comparison</h3><p>Compare questions, methods, datasets, metrics, and comparability warnings.</p></div>
+          <div class="mini-card"><div class="tl"></div><h3>Research Gap Suggestions</h3><p>Recurring limitations framed clearly as suggestions, never proven gaps.</p></div>
+          <div class="mini-card"><div class="tl"></div><h3>Traceable Report Export</h3><p>Save locally or download clean Markdown (.md), HTML, and printable PDF reports.</p></div>
+        </div>
+      </div>
+      <div id="hub-agents" class="hub-pane" style="display:none">
+        <div class="flow-grid">
+          <div class="flow-col">
+            <div class="flow-node"><b>Option A · Upload PDF</b><span>Paper Analysis Agent extracts sections, claims &amp; refs.</span></div>
+            <div class="flow-node"><b>Option B · Enter Topic</b><span>Query Expansion builds synonyms &amp; search phrases. (Skips PDF scan)</span></div>
+          </div>
+          <div class="flow-col">
+            <div class="flow-node orch"><b>Orchestrator</b><span>Routes tasks conditionally &amp; coordinates 6 specialist agents.</span></div>
+          </div>
+          <div class="flow-col">
+            <div class="flow-node"><b>1. Research Discovery</b><span>Finds &amp; ranks relevant literature.</span></div>
+            <div class="flow-node"><b>2. Evidence &amp; 3. Comparison</b><span>Extracts passages &amp; builds comparison matrix.</span></div>
+          </div>
+          <div class="flow-col">
+            <div class="flow-node"><b>4. Verification Agent</b><span>5-tier claim audit, citations &amp; numeric checks.</span></div>
+            <div class="flow-node"><b>5. Review &amp; Report</b><span>Structured findings, caveats &amp; exports.</span></div>
+          </div>
+        </div>
+        <div class="flow-note">Conditional routing guarantees users without a PDF never wait on document extraction.</div>
+      </div>
+      <div id="hub-labs" class="hub-pane" style="display:none">
+        <div class="lab-grid">
+          <div class="lab-item"><b>KNN</b><span class="lab-tag lt-core">Recommended Core</span></div>
+          <div class="lab-item"><b>K-Means</b><span class="lab-tag lt-core">Recommended Core</span></div>
+          <div class="lab-item"><b>Priority Queue</b><span class="lab-tag lt-core">Recommended Core</span></div>
+          <div class="lab-item"><b>Decision Tree</b><span class="lab-tag lt-core">Recommended Core</span></div>
+          <div class="lab-item"><b>Naïve Bayes</b><span class="lab-tag lt-opt">Optional / Useful</span></div>
+          <div class="lab-item"><b>Apriori</b><span class="lab-tag lt-opt">Optional / Useful</span></div>
+          <div class="lab-item"><b>Collaborative Filter</b><span class="lab-tag lt-cond">Conditional / Future</span></div>
+          <div class="lab-item"><b>CNN</b><span class="lab-tag lt-cond">Conditional / Future</span></div>
+          <div class="lab-item"><b>Genetic Algorithm</b><span class="lab-tag lt-cond">Conditional / Future</span></div>
+          <div class="lab-item"><b>Game Theory</b><span class="lab-tag lt-no">Not Needed</span></div>
+        </div>
+        <div class="flow-note">Note: System components (embeddings, orchestration, APIs, PDF parsing) are distinct from the 10 course laboratory algorithms listed above.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scene 7: Safeguards & CTA -->
+  <div class="sc" id="sh">
+    <span class="mono">Responsible academic use</span>
+    <h2>Try ResearchLabs AI.</h2>
+    <p>Start with a PDF draft or explore a new topic—every output is built to support human scholarly judgment.</p>
+    <div class="hero-ctas" style="justify-content:center">
+      <button class="btn" id="btnShPdf" type="button">Upload a Paper <i></i></button>
+      <button class="btn o" id="btnShTopic" type="button">Explore a Topic</button>
+    </div>
+    <div class="safeguard-strip">
+      <span>Similarity &ne; Plagiarism</span>
+      <span>Coverage depends on accessible sources</span>
+      <span>No single-score quality verdict</span>
+      <span>Does not replace peer review or a supervisor</span>
+      <span>Evidence &amp; consistency, not AI-authorship detection</span>
+    </div>
+  </div>
+
+  <!-- Scene 8: Academic Footer -->
+  <div class="sc" id="sf">
+    <div>
+      <b class="brand">ResearchLabs AI</b>
+      <small class="sub">research tools, with sources.</small>
+    </div>
+    <div>
+      <h4>Product</h4>
+      <ul>
+        <li><button class="link" type="button" id="ftPdf">Upload a Paper (Mode A)</button></li>
+        <li><button class="link" type="button" id="ftTopic">Explore a Topic (Mode B)</button></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Team</h4>
+      <ul>
+        <li>Muhammad Huzaifa Ali</li>
+        <li>Mukhdoom Hammad Khan</li>
+        <li>Ajwad Rehman</li>
+        <li>Ahmed Raza</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Course</h4>
+      <ul>
+        <li>Artificial Intelligence (SE-314L)</li>
+        <li>Batch 2024F, Section B</li>
+        <li>Supervisor: Engr. Samrah Shafique</li>
+        <li>Sir Syed University of Engineering and Technology</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Dock -->
+  <nav class="dock" aria-label="Page sections">
+    <button class="on" data-p="0" type="button">Home</button>
+    <button data-p=".25" type="button">Algorithms</button>
+    <button data-p=".69" type="button">Dual Modes</button>
+    <button data-p=".82" type="button">Features</button>
+    <button data-p=".949" type="button">Toolkit</button>
+    <button data-p=".995" type="button">Team</button>
+  </nav>
+</div>
+
+<!-- Interactive Workspace Modal -->
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="modalTitle">ResearchLabs AI Workspace</h2>
+        <small>Interactive Preview Mode — illustrative scholarly report generated locally in your browser</small>
+      </div>
+      <button class="icon-close" id="btnCloseModal" type="button" aria-label="Close workspace">&times;</button>
+    </div>
+    <div class="modal-tabs" role="tablist">
+      <button type="button" class="on" data-mtab="pdf" role="tab">Mode A: Upload PDF</button>
+      <button type="button" data-mtab="topic" role="tab">Mode B: Explore Topic</button>
+      <button type="button" data-mtab="history" role="tab">Saved History</button>
+      <button type="button" data-mtab="report" role="tab" id="tabReportBtn" style="display:none">Active Report</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Mode A: PDF Upload -->
+      <div id="mpane-pdf" class="mpane">
+        <div class="dropzone" id="dropzone" tabindex="0">
+          <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" hidden>
+          <h3>Drop your research paper PDF here</h3>
+          <p>Accepts <code>.pdf</code> files up to 25 MB for structured audit, comparison, and 5-tier claim verification.</p>
+          <div class="hero-ctas" style="justify-content:center">
+            <button type="button" class="btn" id="btnBrowsePdf">Browse PDF File <i></i></button>
+            <button type="button" class="btn o" id="btnRunSamplePdf">Run Sample Paper Audit</button>
+          </div>
+        </div>
+        <div class="err-msg" id="pdfErr"></div>
+        <div class="ok-msg" id="pdfOk"></div>
+        <div id="pdfProgress" style="display:none"></div>
+      </div>
+
+      <!-- Mode B: Explore Topic -->
+      <div id="mpane-topic" class="mpane" style="display:none">
+        <label class="form-label" for="modalTopicInput">Enter Research Topic, Keywords, or Question (No PDF Required)</label>
+        <textarea class="topic-textarea" id="modalTopicInput" placeholder="e.g., Hallucination detection in large language models"></textarea>
+        <div class="chips" style="margin-top:10px">
+          <button type="button" class="chip modal-tchip" data-topic="Hallucination detection in LLMs">Hallucination detection in LLMs</button>
+          <button type="button" class="chip modal-tchip" data-topic="Efficient retrieval-augmented generation">Efficient retrieval-augmented generation</button>
+          <button type="button" class="chip modal-tchip" data-topic="Explainable citation graphs">Explainable citation graphs</button>
+        </div>
+        <div class="q-preview">
+          <h4>Live Query Expansion Preview</h4>
+          <div class="q-terms" id="qTerms"></div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+          <button type="button" class="btn" id="btnRunTopic">Run Topic Discovery <i></i></button>
+        </div>
+        <div class="err-msg" id="topicErr"></div>
+        <div id="topicProgress" style="display:none"></div>
+      </div>
+
+      <!-- History Pane -->
+      <div id="mpane-history" class="mpane" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <span class="mono">Stored locally in this browser</span>
+          <button type="button" class="btn o sm" id="btnClearHist">Clear All</button>
+        </div>
+        <div id="histList"></div>
+      </div>
+
+      <!-- Report Pane -->
+      <div id="mpane-report" class="mpane" style="display:none"></div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('sdt').textContent=new Date().toISOString().slice(0,10).replace(/-/g,'/')+'  PDF SCAN';
+
+function cl(v){return Math.max(0,Math.min(1,v))}
+function ease(t){return t*t*(3-2*t)}
+function vis(a,b,p,f){f=f||.025;return Math.min(cl((p-a)/f),cl((b-p)/f))}
+function esc(s){return String(s).replace(/[&<>"']/g,function(m){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]})}
+
+// ---------------------------------------------------------------------------
+// 1. THREE.JS PARTICLE-MORPH ENGINE (Exact S0..S4 Shapes + Canvas-2D Fallback)
+// ---------------------------------------------------------------------------
+var sd=5;
+function R(){sd|=0;sd=sd+0x6D2B79F5|0;var t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+function G(){return Math.sqrt(-2*Math.log(R()+1e-9))*Math.cos(6.283*R())}
+var WV=[];for(var wi=0;wi<6;wi++){var th=R()*6.283,ph=Math.acos(R()*2-1);WV.push([Math.sin(ph)*Math.cos(th),Math.sin(ph)*Math.sin(th),Math.cos(ph),R()*6.283])}
+function fold(a,b,c){var qa=a+.16*Math.sin(5*b+1.2),qb=b+.16*Math.sin(5*c+.4),qc=c+.16*Math.sin(5*a+2.1),s=0;for(var k=0;k<6;k++){var v=WV[k];s+=Math.cos(22*(v[0]*qa+v[1]*qb+v[2]*qc)+v[3])}return s}
+
+var LOW=(navigator.hardwareConcurrency||4)<=4||(navigator.deviceMemory||4)<=4||innerWidth<760;
+var N=LOW?4500:8000;
+var S0=new Float32Array(N*3),S1=new Float32Array(N*3),S2=new Float32Array(N*3),S3=new Float32Array(N*3),S4=new Float32Array(N*3),DL=new Float32Array(N),COL=new Float32Array(N*3);
+
+// S0: Anatomical 3D Brain (86% folded cortex, 14% striated cerebellum)
+var k=0,NC=Math.floor(N*.86),it=0;
+while(k<NC&&it<400000){
+  it++;var uy=R()*2-1,a=R()*6.283,rr=Math.sqrt(1-uy*uy),ux=Math.cos(a)*rr,uz=Math.sin(a)*rr;
+  var ex=ux*.82,ey=uy*.7+.06,ez=uz*1.05;
+  if(ey<0)ey-=.13*Math.exp(-(Math.pow(Math.abs(ex)-.55,2)/.05+Math.pow(ez-.05,2)/.2));
+  var g=Math.max(0,1-Math.abs(ex)/.08);if(ey>.05)ey-=.11*g;if(ey<-.45)ey=-.45+(ey+.45)*.35;
+  var f=fold(ex,ey,ez),af=Math.abs(f);if(R()>.03+.97*Math.pow(Math.min(1,af/1.4),1.6))continue;
+  var nl=Math.hypot(ux/.82,uy/.7,uz/1.05),d=.045*Math.tanh(f*.45)/nl;
+  S0[k*3]=(ex+ux/.82*d)*2.7;S0[k*3+1]=(ey+uy/.7*d)*2.7;S0[k*3+2]=(ez+uz/1.05*d)*2.7;k++;
+}
+while(k<N){
+  var uy2=R()*2-1,a2=R()*6.283,r2=Math.sqrt(1-uy2*uy2),s=.5+.5*Math.cos((uy2*.26-.5)*46+1);
+  if(R()>.15+.85*s)continue;
+  S0[k*3]=Math.cos(a2)*r2*.5*2.7;S0[k*3+1]=(uy2*.26-.5)*2.7;S0[k*3+2]=(Math.sin(a2)*r2*.33-.8)*2.7;k++;
+}
+// S1..S4: Starfield, 34-Cluster Knowledge Network, Double Helix, Trefoil Knot
+var CE=[];for(var c=0;c<34;c++)CE.push([(R()-.5)*20,(R()-.5)*9,(R()-.5)*10]);
+for(var i=0;i<N;i++){
+  var x=S0[i*3],y=S0[i*3+1],z=S0[i*3+2],l=Math.hypot(x,y,z)||1,m=2.4+R()*6.5;
+  S1[i*3]=x/l*m+G()*1.2;S1[i*3+1]=y/l*m+G()*1.2;S1[i*3+2]=z/l*m+G()*1.2;
+  if(R()<.2){S2[i*3]=(R()-.5)*22;S2[i*3+1]=(R()-.5)*10;S2[i*3+2]=(R()-.5)*12}
+  else{var ce=CE[(R()*34)|0];S2[i*3]=ce[0]+G()*.9;S2[i*3+1]=ce[1]+G()*.7;S2[i*3+2]=ce[2]+G()*.9}
+  if(i%9===0){var t=R()*2-1,an=t*10,q=R();S3[i*3]=Math.cos(an)*1.5*(1-q)+Math.cos(an+3.1416)*1.5*q;S3[i*3+1]=t*6.5;S3[i*3+2]=Math.sin(an)*1.5*(1-q)+Math.sin(an+3.1416)*1.5*q}
+  else{var t2=R()*2-1,an2=t2*10+(R()<.5?0:3.1416);S3[i*3]=Math.cos(an2)*1.5+G()*.07;S3[i*3+1]=t2*6.5;S3[i*3+2]=Math.sin(an2)*1.5+G()*.07}
+  var u=R()*6.283,rk=Math.cos(3*u)+2;
+  S4[i*3]=rk*Math.cos(2*u)*1.5+G()*.12;S4[i*3+1]=rk*Math.sin(2*u)*1.5+G()*.12;S4[i*3+2]=-Math.sin(3*u)*1.5+G()*.12;
+  DL[i]=R();var lum=.48+.32*R();COL[i*3]=.74*lum+.14;COL[i*3+1]=.56*lum+.09;COL[i*3+2]=.92*lum+.04;
+}
+
+// Initialize Three.js WebGL stage (with safe fallback)
+var ok=false,ren=null,scene=null,cam=null,grp=null,pts=null,pa=null,lines=null,lpos=null,lcol=null,hubs=[],LP=[];
+try{
+  if(window.THREE){
+    ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:!LOW,alpha:true,powerPreference:'high-performance'});
+    ren.setPixelRatio(LOW?1:Math.min(devicePixelRatio||1,2));
+    scene=new THREE.Scene();
+    cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.1,100);
+    cam.position.z=innerWidth/innerHeight<.85?21:15;
+    grp=new THREE.Group();
+    scene.add(grp);
+
+    var geo=new THREE.BufferGeometry();
+    pa=new Float32Array(S0);
+    geo.setAttribute('position',new THREE.BufferAttribute(pa,3));
+    geo.setAttribute('color',new THREE.BufferAttribute(COL,3));
+    var mat=new THREE.PointsMaterial({
+      size:0.064,
+      vertexColors:true,
+      transparent:true,
+      opacity:0.78,
+      depthWrite:false,
+      blending:THREE.AdditiveBlending
+    });
+    pts=new THREE.Points(geo,mat);
+    pts.renderOrder=10;grp.add(pts);
+
+    var HN_TGT=Math.min(96,N);
+    for(var hi2=0;hi2<HN_TGT;hi2++)hubs.push(Math.floor(hi2*N/HN_TGT));
+    for(var a1=0;a1<hubs.length;a1++){
+      for(var b1=a1+1;b1<hubs.length;b1++){
+        var ia=hubs[a1]*3,ib=hubs[b1]*3;
+        if(Math.hypot(S2[ia]-S2[ib],S2[ia+1]-S2[ib+1],S2[ia+2]-S2[ib+2])<5.8&&LP.length<260){
+          LP.push([hubs[a1],hubs[b1]]);
+        }
+      }
+    }
+    var lgeo=new THREE.BufferGeometry();
+    lpos=new Float32Array(LP.length*6);
+    lcol=new Float32Array(LP.length*6);
+    lgeo.setAttribute('position',new THREE.BufferAttribute(lpos,3));
+    lgeo.setAttribute('color',new THREE.BufferAttribute(lcol,3));
+    lines=new THREE.LineSegments(lgeo,new THREE.LineBasicMaterial({
+      vertexColors:true,
+      transparent:true,
+      opacity:0,
+      depthWrite:false,
+      blending:THREE.AdditiveBlending
+    }));
+    lines.renderOrder=10;grp.add(lines);
+    ok=true;
+  }
+}catch(err){
+  ok=false;
+}
+if(!ok&&$('fb'))$('fb').style.display='grid';
+
+var heroScale=1,heroOffsetX=0,heroOffsetY=0;
+function computeHeroFit(){
+  if(!ok||!cam)return;
+  var visH=2*cam.position.z*Math.tan(cam.fov*Math.PI/360);
+  var pxPerUnit=innerHeight/visH;
+  var hl=$('hl'),hr=$('hr'),hp=$('hp');
+  if(innerWidth>=900){
+    var sidePad=Math.min(84,Math.max(28,innerWidth*0.055));
+    var leftEdge=sidePad+Math.min(hl.offsetWidth||0,innerWidth*0.22);
+    var rightEdge=innerWidth-sidePad-Math.min(Math.max(hr.offsetWidth||0,hp.offsetWidth||0),innerWidth*0.24);
+    var corridorW=Math.max(240,rightEdge-leftEdge+110);
+    var corridorH=Math.max(260,innerHeight*0.76);
+    var targetPx=Math.min(corridorW*0.96,corridorH*0.96,620);
+    heroScale=Math.max(0.62,Math.min(1.18,targetPx/(5.2*pxPerUnit)));
+    heroOffsetY=0.12;
+    var midPx=(leftEdge+rightEdge)*0.5;
+    heroOffsetX=(midPx-innerWidth*0.5)/pxPerUnit;
+  }else{
+    var hrRect=hr.getBoundingClientRect(),hpRect=hp.getBoundingClientRect();
+    var topBandBottom=(hrRect.height>0&&hrRect.bottom>0&&hrRect.bottom<innerHeight*0.5)?hrRect.bottom:innerHeight*0.24;
+    var bottomBandTop=(hpRect.height>0&&hpRect.top>innerHeight*0.4)?hpRect.top:innerHeight*0.72;
+    var midH=Math.max(160,bottomBandTop-topBandBottom-16);
+    var targetPxM=Math.min(innerWidth*0.86,midH*0.98,460);
+    heroScale=Math.max(0.55,Math.min(1.02,targetPxM/(5.2*pxPerUnit)));
+    var midY_px=(topBandBottom+bottomBandTop)*0.5;
+    heroOffsetY=(innerHeight*0.5-midY_px)/pxPerUnit;
+    heroOffsetX=0;
+  }
+}
+
+function resize(){
+  if(!ok)return;
+  var w=innerWidth,h=innerHeight;
+  ren.setSize(w,h,false);cam.aspect=w/h;cam.position.z=w/h<.85?21:15;cam.updateProjectionMatrix();
+  computeHeroFit();
+}
+resize();addEventListener('resize',resize);
+
+// ---------------------------------------------------------------------------
+// 1b. REFLECTIVE GLASS ORB + ORBIT RIBBONS (added to the existing Three.js scene)
+//     Appears once the DNA helix has finished (p > ~.895), stays visible through
+//     the Toolkit / CTA sections and fully fades out before the team footer (p < .976).
+//     Hidden (orb.visible=false) when faded out, so it costs nothing to render.
+// ---------------------------------------------------------------------------
+var orb=null,orbMats=[],orbSpin=null,orbInner=null,orbRibbons=[],orbEnv=null;
+function buildOrb(){
+  var R0=1.3;
+  orb=new THREE.Group();orb.visible=false;
+  orbSpin=new THREE.Group();            // orbit ribbons + inner curves (animated)
+  orbInner=new THREE.Group();
+  orbSpin.add(orbInner);
+  var still=new THREE.Group();          // glass shell + highlights stay fixed, like a real light source
+  orb.add(orbSpin);orb.add(still);
+  function reg(m,b,isU){orbMats.push({m:m,b:b,u:!!isU})}
+
+  // procedural studio environment -> real reflections on the glass/metal shell
+  var envTex=null;
+  try{
+    var es=new THREE.Scene();
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(50,32,16),new THREE.ShaderMaterial({
+      side:THREE.BackSide,depthWrite:false,
+      vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec3 vP;void main(){float y=vP.y;vec3 c=vec3(.012,.004,.03)+vec3(.05,.02,.1)*smoothstep(-.4,1.,y);c=mix(c,vec3(.03,.01,.06),1.-smoothstep(-.9,-.1,y));gl_FragColor=vec4(c,1.);}'
+    })));
+    var envRot=new THREE.Group();es.add(envRot);
+    var rm=new THREE.MeshBasicMaterial({color:0xc08cff});
+    var tref=[];for(var ti=0;ti<260;ti++){var tu=ti/260*Math.PI*2,rk=Math.cos(3*tu)+2;tref.push(new THREE.Vector3(rk*Math.cos(2*tu),rk*Math.sin(2*tu),-Math.sin(3*tu)).multiplyScalar(6.2))}
+    var tk=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tref,true),400,.55,8,true),rm);envRot.add(tk);
+    [[0,0,0,26,.45],[1.2,.5,0,30,.35],[.4,1.3,.8,23,.3]].forEach(function(q){
+      var tm=new THREE.Mesh(new THREE.TorusGeometry(q[3],q[4],8,160),new THREE.MeshBasicMaterial({color:0x9b5de5}));
+      tm.rotation.set(q[0],q[1],q[2]);envRot.add(tm);
+    });
+    var crt=new THREE.WebGLCubeRenderTarget(128);
+    var cc=new THREE.CubeCamera(.1,120,crt);cc.update(ren,es);
+    envTex=crt.texture;orbEnv={es:es,cc:cc,rot:envRot};
+  }catch(e){envTex=null}
+
+  // flat, twisting, tapered ribbons (+ speckled dust along them)
+  function ribbon(fn,segs,wMax,kk,ph,bright,dustN){
+    var P=[],pos=[],col=[],idx=[],dust=[],i;
+    for(i=0;i<segs;i++)P.push(fn(i/segs*Math.PI*2));
+    for(i=0;i<=segs;i++){
+      var m=i%segs,a=P[m],nx=P[(m+1)%segs],pv=P[(m-1+segs)%segs];
+      var T=new THREE.Vector3().subVectors(nx,pv).normalize();
+      var B=new THREE.Vector3().crossVectors(T,a);
+      if(B.lengthSq()<1e-6)B.set(0,1,0);
+      B.normalize();
+      var u=i/segs*Math.PI*2;
+      var w=wMax*(0.08+0.92*Math.pow(Math.abs(Math.sin(kk*u+ph)),1.35));
+      pos.push(a.x+B.x*w,a.y+B.y*w,a.z+B.z*w,a.x-B.x*w,a.y-B.y*w,a.z-B.z*w);
+      var br=Math.min(1,bright*(0.5+0.5*Math.pow(0.5+0.5*Math.sin(u+ph*1.3),1.4)));
+      col.push(br,br,br,br*.92,br*.92,br*.92);
+      if(i<segs){var v=i*2;idx.push(v,v+1,v+2,v+1,v+3,v+2)}
+      if(dustN&&i<segs&&Math.random()<dustN/segs){
+        var s=(Math.random()*2-1)*1.5*w,gg=.05*(Math.random()+Math.random()-1);
+        dust.push(a.x+B.x*s+gg,a.y+B.y*s+gg,a.z+B.z*s+gg);
+      }
+    }
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    geo.setIndex(idx);
+    return {geo:geo,dust:dust};
+  }
+  function orbitFn(rx,ry,rz,tx,ty,tz,kk,ph){
+    var e=new THREE.Euler(tx,ty,tz);
+    return function(u){return new THREE.Vector3(rx*Math.cos(u),ry*Math.sin(u),rz*Math.sin(kk*u+ph)).applyEuler(e)}
+  }
+  var defs=[
+    //rx   ry   rz   tx    ty    tz    wMax  k  ph   bright dust spd
+    [3.4,3.9,1.2, .30, .50, .10, .22,2,0.0,.70,420, .020],
+    [3.9,2.7,1.0,1.10,-.40, .70, .34,3,1.0,1.00,520,-.026],  // brightest band
+    [3.0,3.7,0.9,-.50, .80,1.20, .18,2,2.0,.62,360, .016],
+    [3.7,3.3,1.1, .90, .30,-1.10,.24,3, .5,.78,380,-.012],
+    [2.7,3.0, .7,-1.20,.20, .40, .14,1,3.0,.55,260, .030]
+  ];
+  // interior: dark depth + flowing intertwined curves
+  var back=new THREE.Mesh(new THREE.SphereGeometry(R0*.985,48,32),new THREE.MeshBasicMaterial({color:0x0a0314,side:THREE.BackSide,transparent:true,opacity:0,depthWrite:false}));
+  back.renderOrder=1;reg(back.material,.07);still.add(back);
+  // inner flowing curves: they turn against the outer ring
+  [[2,3,2,0,.78],[3,2,3,1.7,.64],[2,2,3,3.1,.52]].forEach(function(q){
+    var cv=inCurve(q[0],q[1],q[2],q[3],R0*q[4]*.9),lm=new THREE.LineBasicMaterial({color:0xc9a8f5,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+    var ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(cv.getPoints(240)),lm);ln.renderOrder=2;reg(lm,.55);orbInner.add(ln);
+  });
+
+  function inCurve(a,b,c,ph,rr){
+    var pp=[];for(var i=0;i<120;i++){var u=i/120*Math.PI*2;
+      pp.push(new THREE.Vector3(rr*Math.sin(a*u+ph)*Math.cos(b*u),rr*.9*Math.sin(c*u+ph*1.7),rr*Math.cos(a*u)*Math.sin(b*u+ph)))}
+    return new THREE.CatmullRomCurve3(pp,true);
+  }
+  // glossy metallic-glass shell
+  var shellMat=new THREE.MeshBasicMaterial({color:0x000000,envMap:envTex,combine:THREE.AddOperation,reflectivity:.95,
+    transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+  var shell=new THREE.Mesh(new THREE.SphereGeometry(R0,96,64),shellMat);shell.renderOrder=3;reg(shellMat,2);still.add(shell);
+
+  // fresnel rim: bright edge lit from the upper-left, faint bounce lower-right
+  var rimMat=new THREE.ShaderMaterial({
+    uniforms:{uOp:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform float uOp;varying vec3 vN;varying vec3 vV;void main(){vec3 n=normalize(vN),v=normalize(vV);float e=1.-max(dot(n,v),0.);vec3 r=reflect(-v,n);vec3 c=vec3(.62,.32,1.)*pow(e,2.2)*1.2;c+=vec3(.82,.78,.9)*pow(e,9.)*2.8;gl_FragColor=vec4(c*uOp,1.);}'
+  });
+  var rim=new THREE.Mesh(new THREE.SphereGeometry(R0*1.012,64,48),rimMat);rim.renderOrder=4;reg(rimMat,2.2,true);still.add(rim);
+
+  // specular highlights
+  function glowTex(stops){
+    var cv=document.createElement('canvas');cv.width=cv.height=128;var cx=cv.getContext('2d');
+    var gr=cx.createRadialGradient(64,64,0,64,64,64);stops.forEach(function(s){gr.addColorStop(s[0],s[1])});
+    cx.fillStyle=gr;cx.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);
+  }
+  var tSoft=glowTex([[0,'rgba(255,255,255,1)'],[.25,'rgba(255,255,255,.55)'],[.6,'rgba(255,255,255,.12)'],[1,'rgba(255,255,255,0)']]);
+  var tCore=glowTex([[0,'rgba(255,255,255,1)'],[.35,'rgba(255,255,255,.9)'],[1,'rgba(255,255,255,0)']]);
+  function spr(tex,x,y,z,sz,op,order,dt){
+    var sm=new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0,depthWrite:false,depthTest:dt,color:0xc9a8f5,blending:THREE.AdditiveBlending});
+    var sp=new THREE.Sprite(sm);sp.position.set(x*R0,y*R0,z*R0);sp.scale.set(sz,sz,1);sp.renderOrder=order;reg(sm,op);still.add(sp);
+  }
+  spr(tSoft,0,0,-1.3,6,.03,-1,false);        // soft halo behind everything
+  scene.add(orb);
+}
+function orbUpdate(t){
+  if(!orb)return;
+  // enters after the helix (DNA) stage is done, leaves before the footer fades in
+  var inn=ease(cl((p-.895)/.04)),out=1-ease(cl((p-.966)/.022)),a=inn*out*.3;  // orb opacity kept just under the outer ring particles (.36)
+  if(a<.004){if(orb.visible)orb.visible=false;return}   // fully hidden = zero GPU cost
+  if(!orb.visible)orb.visible=true;
+  var aspect=innerWidth/innerHeight,visH=2*cam.position.z*Math.tan(cam.fov*Math.PI/360);
+  var fit=Math.min(1,(visH*aspect*.3)/1.9);
+  orb.scale.setScalar(.75*fit*(.55+.45*inn)*(1+.06*(1-out)));
+  orb.position.z=-(1-inn)*3;
+  for(var i=0;i<orbMats.length;i++){var o=orbMats[i];if(o.u)o.m.uniforms.uOp.value=o.b*a;else o.m.opacity=o.b*a}
+  var tt=RM?0:t*.001;
+  // ball turns opposite to the outer ring; reflection follows the ring
+  var ringY=grp.rotation.y;
+  orbSpin.rotation.y=-ringY*1.4-tt*.02;
+  orbSpin.rotation.x=-my*.18;
+  orbInner.rotation.y=-ringY*.8-tt*.12;orbInner.rotation.z=tt*.07;
+  if(orbEnv){orbEnv.rot.rotation.y=ringY;orbEnv.cc.update(ren,orbEnv.es)}
+  for(var j=0;j<orbRibbons.length;j++){var r=orbRibbons[j];r.g.rotation.y=tt*r.s*3;r.g.rotation.x=tt*r.s*1.4}
+}
+if(ok){try{buildOrb()}catch(err){orb=null}}
+
+// ---------------------------------------------------------------------------
+// 2. LIVE 2D CANVAS ALGORITHM DEMOS (KNN, K-Means, Priority Queue, BFS)
+// ---------------------------------------------------------------------------
+var fx=$('fx'),fc=fx.getContext('2d'),FW=0,FH=0,fxOn=false;
+function fsize(){var d=LOW?1:Math.min(devicePixelRatio||1,1.5);FW=innerWidth;FH=innerHeight;fx.width=FW*d;fx.height=FH*d;fc.setTransform(d,0,0,d,0,0)}
+fsize();addEventListener('resize',fsize);
+
+var HN=hubs.length,HP3=hubs.map(function(h){return[S2[h*3],S2[h*3+1],S2[h*3+2]]});
+var HX=new Float32Array(HN),HY=new Float32Array(HN),PI=0,DPA=[],NB8=[],Q20=[],R8=1,KMS=[],BO=[],ENT=[];
+var v3=ok?new THREE.Vector3():null,v4=ok?new THREE.Vector3():null;
+(function initAlg(){
+  if(!HN)return;
+  var ORD=[],bn=1e9,j,kk;
+  HP3.forEach(function(q,jj){var d=q[0]*q[0]+q[1]*q[1]+q[2]*q[2];if(d<bn){bn=d;PI=jj}});
+  for(j=0;j<HN;j++){DPA.push(Math.hypot(HP3[j][0]-HP3[PI][0],HP3[j][1]-HP3[PI][1],HP3[j][2]-HP3[PI][2]));if(j!==PI)ORD.push(j)}
+  ORD.sort(function(a,b){return DPA[a]-DPA[b]});
+  NB8=ORD.slice(0,8);Q20=ORD.slice(0,20);R8=DPA[NB8[7]];ENT=Q20.map(function(){return R()*.2});
+  var left=HP3.map(function(q,jj){return jj}).sort(function(a,b){return HP3[a][0]-HP3[b][0]}).slice(0,24),cn=[];
+  for(kk=0;kk<5;kk++){var qi=left.splice((R()*left.length)|0,1)[0];cn.push(HP3[qi].slice())}
+  for(var it2=0;it2<8;it2++){
+    var asg=new Uint8Array(HN),sm=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+    for(j=0;j<HN;j++){
+      var bk=0,bd=1e9;
+      for(kk=0;kk<5;kk++){var d2=Math.hypot(HP3[j][0]-cn[kk][0],HP3[j][1]-cn[kk][1],HP3[j][2]-cn[kk][2]);if(d2<bd){bd=d2;bk=kk}}
+      asg[j]=bk;sm[bk][0]+=HP3[j][0];sm[bk][1]+=HP3[j][1];sm[bk][2]+=HP3[j][2];sm[bk][3]++;
+    }
+    KMS.push({c:cn.map(function(c){return c.slice()}),a:asg});
+    cn=cn.map(function(c,ki){return sm[ki][3]?[sm[ki][0]/sm[ki][3],sm[ki][1]/sm[ki][3],sm[ki][2]/sm[ki][3]]:c});
+  }
+  KMS.push({c:cn,a:KMS[7].a});
+  var hi={},adj=[];hubs.forEach(function(h,jj){hi[h]=jj});for(j=0;j<HN;j++)adj.push([]);
+  LP.forEach(function(e){var a=hi[e[0]],b=hi[e[1]];if(a==null||b==null||a===b)return;if(adj[a].indexOf(b)<0)adj[a].push(b);if(adj[b].indexOf(a)<0)adj[b].push(a)});
+  var lv=new Int8Array(HN),qu=[PI];for(j=0;j<HN;j++)lv[j]=-1;lv[PI]=0;
+  while(qu.length&&BO.length<28){
+    var cu=qu.shift();
+    for(var m=0;m<adj[cu].length;m++){
+      var nb=adj[cu][m];
+      if(lv[nb]<0&&lv[cu]<3&&BO.length<28){lv[nb]=lv[cu]+1;BO.push({n:nb,par:cu,l:lv[nb],o:BO.length+1});qu.push(nb)}
+    }
+  }
+})();
+
+var KC=['#f3e6ff','#d8b4fe','#b68cf2','#9a5ee6','#7d3dc9'];
+function lab(s){
+  if(FW<=860&&s.indexOf(':',12)>0)s=s.slice(0,s.indexOf(':',12));
+  fc.fillStyle='#f1e8ff';fc.font='600 15px "Instrument Sans",system-ui,sans-serif';
+  fc.textAlign='center';fc.fillText(s,FW>860?FW*.66:FW/2,FW>860?FH-92:Math.max(108,FH*.14));fc.textAlign='left';
+}
+function drawFX(t){
+  var av=(ok&&HN)?vis(.18,.64,p,.02):0;
+  if(av<.01){if(fxOn){fc.clearRect(0,0,FW,FH);fxOn=false}return}
+  fxOn=true;fc.clearRect(0,0,FW,FH);grp.updateMatrixWorld();cam.updateMatrixWorld();
+  var j,W4=grp.matrixWorld,e=cam.matrixWorld.elements;
+  for(j=0;j<HN;j++){v3.set(HP3[j][0],HP3[j][1],HP3[j][2]).applyMatrix4(W4).project(cam);HX[j]=(v3.x*.5+.5)*FW;HY[j]=(-v3.y*.5+.5)*FH}
+  v3.set(HP3[PI][0],HP3[PI][1],HP3[PI][2]).applyMatrix4(W4);v4.copy(v3).project(cam);
+  v3.x+=e[0];v3.y+=e[1];v3.z+=e[2];v3.project(cam);
+  var ppu=Math.hypot((v3.x-v4.x)*.5*FW,(v3.y-v4.y)*.5*FH);
+  var si=p<.3?0:p<.42?1:p<.52?2:3,A=[.2,.3,.42,.52][si],B=[.3,.42,.52,.63][si],u=cl((p-A)/(B-A)/.85),px=HX[PI],py=HY[PI];
+  fc.globalAlpha=av;
+  var asg=null,cpos=null,kstep=0,kfr=0;
+  if(si===1){
+    var ks=u*8;kstep=Math.min(7,Math.floor(ks));kfr=kstep>=7?1:ks-kstep;asg=KMS[kstep].a;
+    var nx=KMS[kstep+1].c,mv=kstep>=7?0:ease(cl((kfr-.5)/.5));
+    cpos=KMS[kstep].c.map(function(c,i){return[c[0]+(nx[i][0]-c[0])*mv,c[1]+(nx[i][1]-c[1])*mv,c[2]+(nx[i][2]-c[2])*mv]});
+  }
+  for(j=0;j<HN;j++){if(j===PI)continue;fc.fillStyle=asg?KC[asg[j]]:'rgba(216,180,254,.9)';var sz=asg?7:5;fc.fillRect(HX[j]-sz/2,HY[j]-sz/2,sz,sz)}
+  if(si===0){
+    var r=ease(cl(u/.7))*R8*1.06,found=0;
+    fc.strokeStyle='rgba(216,180,254,.9)';fc.setLineDash([8,7]);fc.lineWidth=1.6;
+    fc.beginPath();fc.arc(px,py,r*ppu,0,6.283);fc.stroke();fc.setLineDash([]);
+    fc.fillStyle='#fff3ff';fc.lineWidth=1.4;
+    NB8.forEach(function(q){if(DPA[q]<=r){found++;fc.strokeStyle='rgba(216,180,254,.75)';fc.beginPath();fc.moveTo(px,py);fc.lineTo(HX[q],HY[q]);fc.stroke();fc.fillRect(HX[q]-4.5,HY[q]-4.5,9,9)}});
+    lab('KNN, k = 8: found '+found+' of 8 nearest papers');
+  }else if(si===1){
+    fc.lineWidth=1;fc.strokeStyle='rgba(216,180,254,'+(kfr<.5?.3:.12)+')';fc.beginPath();
+    var cs=cpos.map(function(c){v3.set(c[0],c[1],c[2]).applyMatrix4(W4).project(cam);return[(v3.x*.5+.5)*FW,(-v3.y*.5+.5)*FH]});
+    for(j=0;j<HN;j+=3){var cc=cs[asg[j]];fc.moveTo(HX[j],HY[j]);fc.lineTo(cc[0],cc[1])}fc.stroke();
+    fc.lineWidth=2;
+    cs.forEach(function(c,i){fc.strokeStyle='#fff3ff';fc.beginPath();fc.arc(c[0],c[1],11,0,6.283);fc.moveTo(c[0]-17,c[1]);fc.lineTo(c[0]+17,c[1]);fc.moveTo(c[0],c[1]-17);fc.lineTo(c[0],c[1]+17);fc.stroke();fc.fillStyle=KC[i];fc.beginPath();fc.arc(c[0],c[1],6,0,6.283);fc.fill()});
+    lab('K-Means step '+(kstep+1)+' of 8: '+(kfr<.5?'each paper joins its nearest center':'centers move to the middle'));
+  }else if(si===2){
+    var pop=Math.floor(cl((u-.25)/.7)*20),pc=0;fc.font='600 12px "Instrument Sans",sans-serif';
+    Q20.forEach(function(q,i){
+      if(u<ENT[i])return;
+      if(i<pop){pc++;fc.strokeStyle='rgba(216,180,254,.5)';fc.lineWidth=1.2;fc.beginPath();fc.moveTo(px,py);fc.lineTo(HX[q],HY[q]);fc.stroke();fc.fillStyle='#fff3ff';fc.fillRect(HX[q]-5,HY[q]-5,10,10);if(i<12){fc.fillStyle='#f1e8ff';fc.fillText(String(i+1),HX[q]+8,HY[q]-6)}}
+      else{fc.strokeStyle='rgba(216,180,254,.9)';fc.lineWidth=1.2;fc.strokeRect(HX[q]-4,HY[q]-4,8,8)}
+    });
+    var qx=FW>860?FW*.52:16,qy=FW>860?FH*.7:Math.max(145,FH*.2);
+    fc.fillStyle='#d8b4fe';fc.font='600 13px "Instrument Sans",sans-serif';fc.fillText('Queue, best first',qx,qy);
+    for(var s=0;s<5&&pop+s<20;s++){fc.fillStyle='rgba(168,85,247,'+(1-s*.15)+')';fc.fillRect(qx,qy+8+s*14,Math.max(20,(1-DPA[Q20[pop+s]]/(DPA[Q20[19]]*1.1))*130),8)}
+    lab('Popped '+pc+' of 20: most relevant first');
+  }else{
+    var vs=0,hop=0;fc.lineWidth=1.5;fc.font='600 12px "Instrument Sans",sans-serif';
+    BO.forEach(function(o){
+      var st=.06+(o.l-1)*.26+(o.o%6)*.02,pr=cl((u-st)/.2);if(pr<=0)return;
+      var ax=o.par===PI?px:HX[o.par],ay=o.par===PI?py:HY[o.par],bx=ax+(HX[o.n]-ax)*pr,by=ay+(HY[o.n]-ay)*pr;
+      fc.strokeStyle='rgba(216,180,254,.8)';fc.beginPath();fc.moveTo(ax,ay);fc.lineTo(bx,by);fc.stroke();fc.fillStyle='#fff3ff';
+      if(pr>=1){vs++;hop=Math.max(hop,o.l);fc.fillRect(bx-5,by-5,10,10);fc.fillStyle='#f1e8ff';fc.fillText(String(o.o),bx+8,by-6)}else fc.fillRect(bx-2.5,by-2.5,5,5);
+    });
+    lab('BFS: hop '+hop+', visited '+vs+' papers');
+  }
+  fc.globalAlpha=av;fc.strokeStyle='rgba(243,230,255,.8)';fc.lineWidth=1.5;
+  fc.beginPath();fc.arc(px,py,10+((t/60)%24),0,6.283);fc.globalAlpha=av*(1-((t/60)%24)/24)*.8;fc.stroke();
+  fc.globalAlpha=av;fc.fillStyle='#fff3ff';fc.beginPath();fc.arc(px,py,6.5,0,6.283);fc.fill();
+  fc.fillStyle='#f1e8ff';fc.font='600 14px "Instrument Sans",sans-serif';fc.fillText('Your paper',px+14,py+5);fc.globalAlpha=1;
+}
+
+// ---------------------------------------------------------------------------
+// 3. SCROLL CHOREOGRAPHY
+// ---------------------------------------------------------------------------
+var p=0,tp=0,mx=0,my=0;
+// 3D card carousel (Scene 5): the cards sit on a tilted 3D ring (seen from slightly above) and rotate around it as you scroll.
+// Front card = biggest & lowest; the others curve away into depth, smaller and higher. Cards on the far side flip to face the viewer.
+function cardPos(p){var t=cl((p-.80)/.13),m=function(x){return x*x*x*(x*(x*6-15)+10)};return m(cl((t-.20)/.24))+m(cl((t-.56)/.24))}   // ring rotation 0..2, linear = 1:1 with scroll, with a hold on each card
+function cardFlow(e,i,v,p){
+  v=vis(.80,.93,p,.012);                               // locked to the real scroll position: no glide after you stop scrolling
+  var pos=cardPos(p);
+  var d=i-pos,ad=Math.abs(d),s=d<0?-1:1,a1=Math.min(ad,1),ex=Math.max(0,ad-1);
+  var wide=innerWidth>=900,ev=ease(v),RAD=Math.PI/180;
+  var R=wide?Math.min(400,innerWidth*.28):innerWidth*.46;       // ring radius
+  var th=d*52*(.6+.4*ev)*RAD;                                // angle of this card on the ring
+  var Px=s*R*.79*(.6+.4*ev)*(a1+ex*.4),Pz=R*(Math.cos(th)-1);   // sideways travel is linear in scroll (constant speed); depth still follows the ring
+  var tilt=12*RAD;                                           // camera looks down on the ring -> far cards rise
+  var y=Pz*Math.sin(tilt)+Px*.42+innerHeight*.04+(1-v)*40;   // +Px*.42: ring leans so cards always travel upward: enter low on the right, leave high on the left
+  var z=Pz*Math.cos(tilt);
+  var deg=th/RAD,face=Math.abs(deg)>90?deg-180*s:deg;        // tangent to the ring; far-side cards flip so text stays readable
+  var mv=Math.abs(pos-Math.round(pos))*2;                    // 0 at rest, 1 mid-move -> motion blur
+  var blur=a1*1.6+ex*1.4+mv*2.2+(1-v)*6;
+  var dim=1-.3*a1-.1*ex;
+  var op=(ad<=1?.92-.55*ad:Math.max(.08,.37-.22*ex));
+  e.style.transform='perspective(950px) translate3d('+Px.toFixed(1)+'px,'+y.toFixed(1)+'px,'+z.toFixed(1)+'px) rotateY('+face.toFixed(2)+'deg) translate(-50%,-50%)';
+  e.style.filter=blur>.05||dim<.99?'blur('+blur.toFixed(2)+'px) brightness('+dim.toFixed(3)+')':'none';
+  e.style.zIndex=9-Math.min(3,Math.round(ad*1.5));
+  var act=ad<.5;if(e.inert===act)e.inert=!act;               // only the front card is clickable/focusable
+  return v*op;
+}
+var ov=[
+  ['hl',0,.07,function(e,v,p){var u=ease(cl(p/.06));e.style.transform=innerWidth>=900?'translate('+(-u*70)+'vw,-50%)':'translateX('+(-u*70)+'vw)';return 1-u}],
+  ['hr',0,.07,function(e,v,p){var u=ease(cl(p/.06));e.style.transform=innerWidth>=900?'translate('+(u*70)+'vw,-50%)':'translateX('+(u*70)+'vw)';return 1-u}],
+  ['hp',0,.055,function(e,v,p){return 1-cl(p/.05)}],
+  ['sb',.075,.135,function(e,v){e.style.transform='translate(-50%,'+((1-v)*30)+'px)';return v}],
+  ['sc',.14,.20,function(e,v){e.style.transform='translate(-50%,'+((1-v)*30)+'px)';return v}],
+  ['sa1',.20,.30,function(e,v){e.style.transform=innerWidth>860?'translateY(calc(-50% + '+((1-v)*40)+'px))':'translateY('+((1-v)*40)+'px)';return v}],
+  ['sa2',.30,.42,function(e,v){e.style.transform=innerWidth>860?'translateY(calc(-50% + '+((1-v)*40)+'px))':'translateY('+((1-v)*40)+'px)';return v}],
+  ['sa3',.42,.52,function(e,v){e.style.transform=innerWidth>860?'translateY(calc(-50% + '+((1-v)*40)+'px))':'translateY('+((1-v)*40)+'px)';return v}],
+  ['sa4',.52,.63,function(e,v){e.style.transform=innerWidth>860?'translateY(calc(-50% + '+((1-v)*40)+'px))':'translateY('+((1-v)*40)+'px)';return v}],
+  ['sd',.64,.74,function(e,v){e.style.transform=innerWidth>860?'translateY(calc(-50% + '+((1-v)*40)+'px))':'translateY('+((1-v)*40)+'px)';return v}],
+  ['se',.74,.80,function(e,v){e.style.transform='translate(-50%,-50%) scale('+(.9+.1*v)+')';return v}],
+  ['c1',.80,.93,function(e,v,p){return cardFlow(e,0,v,p)},.012],
+  ['c2',.80,.93,function(e,v,p){return cardFlow(e,1,v,p)},.012],
+  ['c3',.80,.93,function(e,v,p){return cardFlow(e,2,v,p)},.012],
+  ['sg',.93,.968,function(e,v){e.style.transform='translateY(calc(-50% + '+((1-v)*40)+'px))';return v},.012],
+  ['sh',.964,.992,function(e,v){e.style.transform='translate(-50%,calc(-50% + '+((1-v)*30)+'px))';return v},.01],
+  ['sf',.989,1.1,function(e,v){e.style.transform='translateY(calc(-50% + '+((1-v)*30)+'px))';return v},.011]
+].map(function(o){return{el:$(o[0]),a:o[1],b:o[2],f:o[3],fd:o[4]}});
+
+function maxP(){return Math.max(1,document.documentElement.scrollHeight-innerHeight)}
+function jumpTo(frac){window.scrollTo({top:frac*maxP(),behavior:RM?'auto':'smooth'})}
+var MP=1;function sync(){MP=maxP();tp=Math.max(0,Math.min(1,scrollY/MP))}
+addEventListener('scroll',sync,{passive:true});addEventListener('resize',sync);sync();p=RM?tp:0;
+addEventListener('pointermove',function(e){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+
+var dock=document.querySelectorAll('.dock button');
+[].forEach.call(dock,function(b){b.addEventListener('click',function(){jumpTo(+b.dataset.p)})});
+[].forEach.call(document.querySelectorAll('[data-jump]'),function(b){b.addEventListener('click',function(){jumpTo(+b.dataset.jump)})});
+$('lg').addEventListener('click',function(e){e.preventDefault();jumpTo(0)});
+
+var MARK=[0,.06,.12,.19,.76,.82,.9,.94,1],SH=[S0,S0,S1,S2,S2,S3,S3,S4,S4];
+var lastP=-1,lt=0,amb=0;
+
+function frame(t){
+  requestAnimationFrame(frame);
+  var dts=Math.min(50,Math.max(4,t-(frame.pt||t)));frame.pt=t;          // frame-rate independent easing
+  p+=(tp-p)*(RM?1:1-Math.pow(.96,dts/16.667));
+  if(Math.abs(tp-p)*MP<.12)p=tp;                                          // snap only when under ~0.1px of scroll, so the stop is invisible
+  var moved=p!==lastP;lastP=p;
+  if(moved){
+    ov.forEach(function(o){
+      var v=vis(o.a,o.b,p,o.fd),op=o.f(o.el,v,p);
+      o.el.style.opacity=op;o.el.style.visibility=op>.02?'visible':'hidden';
+    });
+    var on=p<.19?0:p<.64?1:p<.80?2:p<.93?3:p<.989?4:5;
+    [].forEach.call(dock,function(b,i){b.classList.toggle('on',i===on)});
+  }
+  $('beam').style.opacity=vis(.62,.8,p,.04)*(.85+.15*Math.sin(t/1200));
+  if(!ok)return;
+  var s=0;for(var i=1;i<MARK.length;i++){if(p<=MARK[i]){s=i-1;break}s=i-1}
+  var s0=SH[s],s1=SH[s+1]||s0,span=Math.max(1e-5,MARK[s+1]-MARK[s]),u=cl((p-MARK[s])/span);
+  if(s0!==s1||moved){
+    for(var j=0,j3=0;j<N;j++,j3+=3){
+      var w=ease(cl((u-DL[j]*0.25)/0.75));
+      pa[j3]=s0[j3]+(s1[j3]-s0[j3])*w;
+      pa[j3+1]=s0[j3+1]+(s1[j3+1]-s0[j3+1])*w;
+      pa[j3+2]=s0[j3+2]+(s1[j3+2]-s0[j3+2])*w;
+    }
+    pts.geometry.attributes.position.needsUpdate=true;
+  }
+  var po=p<.19?.78:p<.64?.42:p<.76?.32:p<.9?.9:p<.97?.36:.82;if(p>.98)po=.25;
+  var cpos=cardPos(p),cw=vis(.80,.93,p,.012),cmv=Math.abs(cpos-Math.round(cpos))*2*cw;  // DNA reacts to the cards: cmv = how far a card is mid-move (position only, no speed)
+  po=Math.min(1,po+.2*cmv);
+  var ringFade=1-ease(cl((p-.967)/.021));po*=ringFade;
+  pts.material.opacity+=(po-pts.material.opacity)*.12;pts.visible=pts.material.opacity>.006||po>.006;
+  var hw=1-ease(cl((p-.04)/.08));
+  var sNow=1+(heroScale-1)*hw;
+  grp.scale.setScalar(sNow);
+  grp.position.x=heroOffsetX*hw;
+  grp.position.y=heroOffsetY*hw;
+  pts.material.size=0.064*(0.76+0.28*sNow)*(1+.5*cmv);
+  pts.rotation.y=lines.rotation.y=cpos*Math.PI;               // half a turn per card (2 cards = 360deg, so it ends exactly where it started)
+  pts.rotation.z=lines.rotation.z=-.08*cmv;                   // leans with the cards' up-left travel
+  pts.scale.setScalar(1+.05*cmv);lines.scale.copy(pts.scale);
+  var lo=vis(.13,.78,p,.05)*(.5-.28*ease(cl((p-.61)/.04)))*ringFade;lo=Math.min(.7,lo+.18*cmv*ringFade);
+  lines.material.opacity+=(lo-lines.material.opacity)*.055;
+  if(moved&&(lo>.01||lines.material.opacity>.01)){
+    for(var q=0;q<LP.length;q++){
+      var ix=LP[q][0]*3,iy=LP[q][1]*3,o=q*6,dx=pa[ix]-pa[iy],dy=pa[ix+1]-pa[iy+1],dz=pa[ix+2]-pa[iy+2];
+      var kk=cl(1-Math.sqrt(dx*dx+dy*dy+dz*dz)/7);kk*=kk;
+      lpos[o]=pa[ix];lpos[o+1]=pa[ix+1];lpos[o+2]=pa[ix+2];lpos[o+3]=pa[iy];lpos[o+4]=pa[iy+1];lpos[o+5]=pa[iy+2];
+      lcol[o]=lcol[o+3]=.85*kk;lcol[o+1]=lcol[o+4]=.72*kk;lcol[o+2]=lcol[o+5]=kk;
+    }
+    lines.geometry.attributes.position.needsUpdate=true;
+    lines.geometry.attributes.color.needsUpdate=true;
+  }
+  var pr=p;                                           // inside the card section the DNA follows the scroll exactly
+  var ry=pr<.06?pr*0.85:pr<.19?0.051+(pr-0.06)*1.05:pr<.64?0.1875+(pr-0.19)*0.35:0.345+(pr-0.64)*2.0;
+  amb+=(t-lt)*(1-cw);lt=t;                                      // slow idle drift pauses while the cards are on screen
+  grp.rotation.y=ry+(RM?0:amb*.000022)+mx*.28;
+  grp.rotation.x=my*.18+(p>.76&&p<.9?.12:0);
+  orbUpdate(t);
+  ren.render(scene,cam);drawFX(t);
+}
+requestAnimationFrame(frame);
+
+// ---------------------------------------------------------------------------
+// 4. INLINE OVERLAP SLIDER & TOOLKIT HUB TABS
+// ---------------------------------------------------------------------------
+$('simSlider').addEventListener('input',function(){
+  var v=+this.value;$('simVal').textContent=v+'%';
+  var msg=v>=80?'High Overlap — closely aligned with existing work; verify differentiation.':
+          v>=50?'Moderate Overlap — explore shared benchmarks & key differences.':
+                'Lower Overlap — fewer close matches found; broaden search terms.';
+  $('simBand').textContent=msg;
+});
+[].forEach.call(document.querySelectorAll('[data-hub]'),function(btn){
+  btn.addEventListener('click',function(){
+    [].forEach.call(document.querySelectorAll('[data-hub]'),function(b){b.classList.remove('on')});
+    btn.classList.add('on');
+    [].forEach.call(document.querySelectorAll('.hub-pane'),function(pn){pn.style.display='none'});
+    $('hub-'+btn.dataset.hub).style.display='block';
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 5. INTERACTIVE WORKSPACE MODAL, HISTORY & 5-TAB REPORT
+// ---------------------------------------------------------------------------
+var currentReport=null;
+function historyKey(){try{var s=JSON.parse(localStorage.getItem('rlai_session_v1')||'null');return 'researchlabs_ai_history_v1_'+(s&&s.email?String(s.email).toLowerCase():'guest')}catch(e){return 'researchlabs_ai_history_v1_guest'}}
+function loadHist(){try{return JSON.parse(localStorage.getItem(historyKey())||'[]')}catch(e){return[]}}
+function saveHist(arr){try{localStorage.setItem(historyKey(),JSON.stringify(arr))}catch(e){}}
+
+function openModal(tab){
+  return window.RLAI_portal && window.RLAI_portal.route(tab||'pdf');
+}
+function closeModal(){$('modalBackdrop').classList.remove('open')}
+function switchModalTab(tab){
+  [].forEach.call(document.querySelectorAll('[data-mtab]'),function(b){b.classList.toggle('on',b.dataset.mtab===tab)});
+  [].forEach.call(document.querySelectorAll('.mpane'),function(pn){pn.style.display='none'});
+  $('mpane-'+tab).style.display='block';
+  if(tab==='history')renderHistory();
+}
+[].forEach.call(document.querySelectorAll('[data-mtab]'),function(b){b.addEventListener('click',function(){switchModalTab(b.dataset.mtab)})});
+$('btnCloseModal').addEventListener('click',closeModal);
+$('modalBackdrop').addEventListener('click',function(e){if(e.target===$('modalBackdrop'))closeModal()});
+addEventListener('keydown',function(e){if(e.key==='Escape')closeModal()});
+
+// Wire all entry buttons
+['btnHeroPdf','btnSdPdf','btnShPdf','ftPdf'].forEach(function(id){$(id).addEventListener('click',function(){openModal('pdf')})});
+['btnHeroTopic','btnShTopic','ftTopic'].forEach(function(id){$(id).addEventListener('click',function(){openModal('topic')})});
+$('btnSdSample').addEventListener('click',function(){if(openModal('pdf'))runPipeline('pdf','Sparse-Attention Retrieval for Long-Context Scientific Verification (Sample).pdf')});
+$('btnC1').addEventListener('click',function(){if(openModal('pdf'))runPipeline('pdf','Sample Paper Audit.pdf','evidence')});
+$('btnC2').addEventListener('click',function(){openModal('pdf')});
+$('btnC3').addEventListener('click',function(){if(openModal('pdf'))runPipeline('pdf','Sample Paper Audit.pdf','agents')});
+
+// Inline topic bar & chips
+$('inlineTopicForm').addEventListener('submit',function(e){
+  e.preventDefault();var val=$('inlineTopicInput').value.trim()||'Hallucination detection in LLMs';
+  if(!openModal('topic'))return; $('modalTopicInput').value=val;updateQueryExpansion(val);
+});
+[].forEach.call(document.querySelectorAll('.chip[data-topic]'),function(c){
+  c.addEventListener('click',function(){
+    var t=c.dataset.topic;if(!openModal('topic'))return; $('modalTopicInput').value=t;updateQueryExpansion(t);
+  });
+});
+
+// Live Query Expansion Preview
+function updateQueryExpansion(text){
+  var clean=(text||'Hallucination detection in LLMs').trim();
+  var words=clean.toLowerCase().replace(/[^a-z0-9\s-]/g,'').split(/\s+/).filter(function(w){return w.length>3}).slice(0,4);
+  if(!words.length)words=['scientific','literature'];
+  var terms=[clean,words.join(' AND '),'factuality & grounding','benchmark evaluation','survey & systematic review','citation verification'];
+  $('qTerms').innerHTML=terms.map(function(x){return '<span>'+esc(x)+'</span>'}).join('');
+}
+$('modalTopicInput').addEventListener('input',function(){updateQueryExpansion(this.value)});
+updateQueryExpansion('Hallucination detection in LLMs');
+
+// Mode A: PDF Drag-Drop & Validation
+var dz=$('dropzone'),fi=$('pdfFileInput');
+function handlePdfFile(file){
+  $('pdfErr').style.display='none';$('pdfOk').style.display='none';
+  if(!file)return;
+  if(!file.name.toLowerCase().endsWith('.pdf')){
+    $('pdfErr').textContent='Invalid file type. Please upload a .pdf research paper.';$('pdfErr').style.display='block';return;
+  }
+  if(file.size>25*1024*1024){
+    $('pdfErr').textContent='File exceeds the 25 MB limit. Please choose a smaller PDF.';$('pdfErr').style.display='block';return;
+  }
+  $('pdfOk').textContent='Validated: '+file.name+' ('+(file.size/1024/1024).toFixed(2)+' MB). Starting audit...';$('pdfOk').style.display='block';
+  window.RLAI_portal.recordActivity('pdf',file.name);
+  runPipeline('pdf',file.name);
+}
+$('btnBrowsePdf').addEventListener('click',function(){fi.click()});
+fi.addEventListener('change',function(){handlePdfFile(this.files[0])});
+dz.addEventListener('dragover',function(e){e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',function(){dz.classList.remove('drag')});
+dz.addEventListener('drop',function(e){e.preventDefault();dz.classList.remove('drag');handlePdfFile(e.dataTransfer.files[0])});
+$('btnRunSamplePdf').addEventListener('click',function(){runPipeline('pdf','Sparse-Attention Retrieval for Long-Context Scientific Verification (Sample).pdf')});
+
+// Mode B: Topic Run
+$('btnRunTopic').addEventListener('click',function(){
+  var q=$('modalTopicInput').value.trim();$('topicErr').style.display='none';
+  if(q.length<4){$('topicErr').textContent='Please enter a topic or research question (at least 4 characters).';$('topicErr').style.display='block';return}
+  window.RLAI_portal.recordActivity('topic',q);
+  runPipeline('topic',q);
+});
+
+// Conditional Mode-Aware Pipeline Runner
+function runPipeline(mode,title,initialSubTab){
+  var box=$(mode==='pdf'?'pdfProgress':'topicProgress');
+  box.style.display='block';
+  var steps=mode==='pdf'?[
+    ['Paper Analysis Agent','Extracting sections, claims & references from PDF','run'],
+    ['Research Discovery Agent','Querying scholarly APIs & ranking neighbors','run'],
+    ['Evidence Agent','Locating supporting & conflicting passages','run'],
+    ['Comparison Agent','Building side-by-side methodology matrix','run'],
+    ['Verification Agent','5-tier claim audit, citations & numeric checks','run'],
+    ['Review & Report Agent','Generating structured report & caveats','run']
+  ]:[
+    ['Paper Analysis Agent','PDF extraction not needed in Topic Mode','skip'],
+    ['Query Expansion & Discovery','Expanding terms & retrieving relevant papers','run'],
+    ['Evidence Agent','Extracting key claims & benchmark findings','run'],
+    ['Comparison Agent','Aligning questions, datasets & metrics','run'],
+    ['Verification Agent','Cross-checking citations & consistency','run'],
+    ['Review & Report Agent','Compiling literature map & gap suggestions','run']
+  ];
+  box.innerHTML='<div class="pipeline">'+steps.map(function(s,i){
+    return '<div class="pipe-step" id="ps-'+mode+'-'+i+'"><div><b>'+esc(s[0])+'</b><br><small style="color:var(--dim)">'+esc(s[1])+'</small></div><span class="pipe-status" id="pss-'+mode+'-'+i+'">Queued</span></div>';
+  }).join('')+'</div>';
+  var idx=0;
+  function tick(){
+    if(idx>0){
+      var prev=$('ps-'+mode+'-'+(idx-1)),pst=$('pss-'+mode+'-'+(idx-1));
+      if(steps[idx-1][2]==='skip'){prev.className='pipe-step skipped';pst.textContent='Skipped (Topic Mode)'}
+      else{prev.className='pipe-step done';pst.textContent='Done'}
+    }
+    if(idx>=steps.length){
+      currentReport=buildReport(mode,title);
+      $('tabReportBtn').style.display='inline-block';
+      renderReport(currentReport,initialSubTab||'overview');
+      if(window.RLAI_portal&&window.RLAI_portal.showReport())return;
+      switchModalTab('report');
+      return;
+    }
+    var cur=$('ps-'+mode+'-'+idx),cst=$('pss-'+mode+'-'+idx);
+    if(steps[idx][2]==='skip'){cur.className='pipe-step skipped';cst.textContent='Skipping...'}
+    else{cur.className='pipe-step active';cst.textContent='Running...'}
+    idx++;setTimeout(tick,RM?60:480);
+  }
+  tick();
+}
+
+function buildReport(mode,title){
+  return {
+    id:'rep-'+Date.now(),
+    mode:mode,
+    title:title,
+    date:new Date().toLocaleString(),
+    papers:[
+      {title:'Retrieval-Augmented Verification for Scientific Claims',authors:'Chen, L., Patel, R., & Gomez, M.',year:2025,venue:'ACL Findings',doi:'10.18653/v1/2025.findings-acl.412',url:'https://doi.org/10.18653/v1/2025.findings-acl.412',method:'Dense+Sparse hybrid retrieval with NLI cross-encoder',dataset:'SciFact, FEVER',metric:'F1 / Evidence Recall',rel:0.93},
+      {title:'Long-Context Attention Tradeoffs in Scholarly QA',authors:'Okafor, D. & Lin, S.',year:2024,venue:'EMNLP',doi:'10.18653/v1/2024.emnlp-main.881',url:'https://doi.org/10.18653/v1/2024.emnlp-main.881',method:'Sliding-window + global citation tokens',dataset:'QASPER',metric:'Token F1 / Latency',rel:0.88},
+      {title:'Citation Integrity Auditing Using Open Knowledge Graphs',authors:'Haddad, N., & Rossi, E.',year:2025,venue:'JCDL',doi:'10.1145/3671234.3671299',url:'https://doi.org/10.1145/3671234.3671299',method:'Metadata normalization & fuzzy DOI matching',dataset:'OpenAlex subset',metric:'Precision@10',rel:0.84},
+      {title:'Benchmarking Numerical Consistency in Generated Summaries',authors:'Takahashi, K. et al.',year:2024,venue:'TACL',doi:'10.1162/tacl_a_00694',url:'https://doi.org/10.1162/tacl_a_00694',method:'Unit-aware value extractor + table alignment',dataset:'SciREX, arXiv-Tables',metric:'Exact Match',rel:0.80},
+      {title:'Semantic Clustering of Emerging AI Safety Literature',authors:'Alvarez, P. & Brooks, J.',year:2023,venue:'NeurIPS Datasets',doi:'10.48550/arXiv.2310.04421',url:'https://doi.org/10.48550/arXiv.2310.04421',method:'K-Means over citation-weighted embeddings',dataset:'Semantic Scholar AG',metric:'Silhouette Score',rel:0.76},
+      {title:'Beyond Single-Score Evaluation of Research Drafts',authors:'Rahman, S. & Verma, A.',year:2025,venue:'CHI Workshop',doi:'10.1145/3701122.3701188',url:'https://doi.org/10.1145/3701122.3701188',method:'Human-centered evidence rubric study',dataset:'User survey (n=64)',metric:'Inter-rater kappa',rel:0.73}
+    ],
+    claims:[
+      {stmt:'Hybrid sparse-dense retrieval improves scientific claim recall over dense-only baselines.',status:'Supported',badge:'t-sup',passage:'"Hybrid scoring yielded +6.4 points in evidence recall across SciFact."',loc:'Chen et al. (2025), Sec. 4.2, Table 2',type:'Source-Reported Fact'},
+      {stmt:'Sliding-window attention lowers latency by 40% with zero accuracy loss across all tasks.',status:'Partially Supported',badge:'t-par',passage:'"Latency dropped 38%, though multi-hop QA declined by 2.1 F1."',loc:'Okafor & Lin (2024), Sec. 5.1',type:'Source-Reported Fact'},
+      {stmt:'Automated citation matching eliminates all hallucinated references without human review.',status:'Contradicted',badge:'t-con',passage:'"False-positive matches persist for ambiguous author surnames and preprints."',loc:'Haddad & Rossi (2025), Sec. 6 Limitations',type:'Source-Reported Fact'},
+      {stmt:'The method generalizes to clinical trials without domain-specific fine-tuning.',status:'Unsupported',badge:'t-uns',passage:'No clinical-trial experiment located in retrieved accessible sources.',loc:'Insufficient support found (not proof of falsehood)',type:'AI Interpretation'},
+      {stmt:'Supplementary Appendix C confirms identical hyperparameters across 50 seeds.',status:'Unverifiable',badge:'t-unv',passage:'Referenced supplementary archive could not be accessed.',loc:'External link unavailable',type:'AI Interpretation'}
+    ]
+  };
+}
+
+function renderReport(rep,activeSub){
+  var el=$('mpane-report');
+  var modeLabel=rep.mode==='pdf'?'Mode A · PDF Audit':'Mode B · Topic Discovery';
+  el.innerHTML=
+    '<div class="report-bar">'+
+      '<div><h3>'+esc(rep.title)+'</h3><small class="mono">'+modeLabel+' · '+esc(rep.date)+'</small></div>'+
+      '<div class="report-actions">'+
+        '<button class="btn o sm" id="actSaveHist" type="button">Save report</button>'+
+        '<button class="btn o sm" id="actDlMd" type="button">Download .md</button>'+
+        '<button class="btn o sm" id="actDlHtml" type="button">Download .html</button>'+
+        '<button class="btn sm" id="actPrint" type="button">Print / PDF</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="preview-banner">Interactive Preview Mode — illustrative report generated locally. Qualified assessment only: no single-score novelty decree, and similarity is never proof of plagiarism.</div>'+
+    '<div class="subtabs" role="tablist">'+
+      '<button type="button" data-sub="overview" class="'+(activeSub==='overview'?'on':'')+'">Overview &amp; Papers</button>'+
+      '<button type="button" data-sub="compare" class="'+(activeSub==='compare'?'on':'')+'">Comparison Table</button>'+
+      '<button type="button" data-sub="evidence" class="'+(activeSub==='evidence'?'on':'')+'">Evidence &amp; Claims</button>'+
+      '<button type="button" data-sub="gaps" class="'+(activeSub==='gaps'?'on':'')+'">Gaps &amp; Reading List</button>'+
+      '<button type="button" data-sub="agents" class="'+(activeSub==='agents'?'on':'')+'">Agents &amp; Lab Matrix</button>'+
+    '</div>'+
+    '<div id="repSubBody"></div>';
+
+  $('actSaveHist').addEventListener('click',function(){
+    var arr=loadHist();if(!arr.some(function(x){return x.id===rep.id})){arr.unshift(rep);saveHist(arr)}
+    this.textContent='Saved';this.disabled=true;
+  });
+  $('actDlMd').addEventListener('click',function(){downloadBlob(toMarkdown(rep),rep.title.replace(/[^a-z0-9]+/gi,'_')+'.md','text/markdown')});
+  $('actDlHtml').addEventListener('click',function(){downloadBlob(toExportHtml(rep),rep.title.replace(/[^a-z0-9]+/gi,'_')+'.html','text/html')});
+  $('actPrint').addEventListener('click',function(){window.print()});
+
+  [].forEach.call(el.querySelectorAll('[data-sub]'),function(b){
+    b.addEventListener('click',function(){renderReport(rep,b.dataset.sub)});
+  });
+  renderSubPane(rep,activeSub);
+}
+
+function renderSubPane(rep,sub){
+  var b=$('repSubBody');
+  if(sub==='overview'){
+    b.innerHTML=
+      '<div class="check-card" style="margin-bottom:14px"><h4>Qualified Assessment</h4><p style="margin:0;color:var(--dim)">Overall overlap sits in the <strong style="color:var(--acc2)">Moderate Overlap</strong> band across 6 retrieved studies. Key differences appear in evaluation metrics and dataset scope. <em>Coverage depends on accessible scholarly sources.</em></p></div>'+
+      rep.papers.map(function(p){
+        return '<div class="paper-card"><h4>'+esc(p.title)+'</h4>'+
+          '<div class="paper-meta">'+esc(p.authors)+' · '+p.year+' · '+esc(p.venue)+' · DOI: '+esc(p.doi)+'</div>'+
+          '<p><b>Method:</b> '+esc(p.method)+' — <b>Dataset:</b> '+esc(p.dataset)+'</p>'+
+          '<div class="paper-tags"><span>Relevance '+Math.round(p.rel*100)+'%</span><span>'+esc(p.metric)+'</span><a class="paper-link" href="'+esc(p.url)+'" target="_blank" rel="noopener">Open DOI Source &nearr;</a></div></div>';
+      }).join('');
+  }else if(sub==='compare'){
+    b.innerHTML='<div class="tbl-wrap"><table class="rtbl"><thead><tr><th>Paper</th><th>Method / Algorithm</th><th>Dataset</th><th>Metrics</th><th>Comparability</th></tr></thead><tbody>'+
+      rep.papers.map(function(p,i){
+        return '<tr><td><b>'+esc(p.title)+'</b><br><small style="color:var(--dim)">'+p.year+' · '+esc(p.venue)+'</small></td><td>'+esc(p.method)+'</td><td>'+esc(p.dataset)+'</td><td>'+esc(p.metric)+'</td><td>'+(i%2===0?'<span class="tier-pill t-sup">Comparable</span>':'<span class="nlfl">Not like-for-like</span>')+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+  }else if(sub==='evidence'){
+    b.innerHTML=
+      '<div class="chips" style="margin-bottom:12px" id="claimFilters">'+
+        ['All','Supported','Partially Supported','Contradicted','Unsupported','Unverifiable'].map(function(f,i){
+          return '<button type="button" class="chip" style="'+(i===0?'border-color:var(--acc2);color:var(--mist)':'')+'" data-cf="'+f+'">'+f+'</button>';
+        }).join('')+
+      '</div>'+
+      '<div class="tbl-wrap"><table class="rtbl"><thead><tr><th>Claim</th><th>5-Tier Status</th><th>Supporting / Conflicting Passage</th><th>Source &amp; Location</th><th>Label</th></tr></thead><tbody id="claimTbody"></tbody></table></div>'+
+      '<div class="check-grid">'+
+        '<div class="check-card"><h4>Citation Metadata Check</h4><p style="margin:0;color:var(--dim)">5 of 6 DOIs matched authoritative records. 1 preprint entry requires manual author-year verification.</p></div>'+
+        '<div class="check-card"><h4>Numerical Consistency Check</h4><p style="margin:0;color:var(--dim)">Detected 1 minor variance: claimed 40% latency drop vs. 38% reported in source Table 3.</p></div>'+
+      '</div>';
+    function fillClaims(flt){
+      $('claimTbody').innerHTML=rep.claims.filter(function(c){return flt==='All'||c.status===flt}).map(function(c){
+        return '<tr><td>'+esc(c.stmt)+'</td><td><span class="tier-pill '+c.badge+'">'+esc(c.status)+'</span></td><td>'+esc(c.passage)+'</td><td>'+esc(c.loc)+'</td><td><small style="color:var(--dim)">'+esc(c.type)+'</small></td></tr>';
+      }).join('')||'<tr><td colspan="5" style="color:var(--muted)">No claims match this filter.</td></tr>';
+    }
+    fillClaims('All');
+    [].forEach.call($('claimFilters').querySelectorAll('button'),function(btn){
+      btn.addEventListener('click',function(){
+        [].forEach.call($('claimFilters').querySelectorAll('button'),function(x){x.style.borderColor='';x.style.color=''});
+        btn.style.borderColor='var(--acc2)';btn.style.color='var(--mist)';fillClaims(btn.dataset.cf);
+      });
+    });
+  }else if(sub==='gaps'){
+    b.innerHTML=
+      '<div class="check-card" style="margin-bottom:12px"><h4>Possible Research Gaps <span class="nlfl">Suggestion — not a proven gap</span></h4><ul style="margin:8px 0 0;padding-left:18px;color:var(--dim)"><li>Cross-domain robustness on clinical and legal PDFs remains under-tested in retrieved benchmarks.</li><li>Standardized human-in-the-loop verification rubrics for conflicting numerical tables.</li></ul></div>'+
+      '<div class="check-card"><h4>Curated Starter Reading List</h4><ol style="margin:8px 0 0;padding-left:18px;color:var(--dim)"><li><b>Priority 1:</b> Chen et al. (2025) — Hybrid retrieval baseline.</li><li><b>Priority 2:</b> Okafor &amp; Lin (2024) — Long-context attention tradeoffs.</li><li><b>Priority 3:</b> Haddad &amp; Rossi (2025) — Citation metadata integrity limits.</li></ol></div>';
+  }else{
+    var skipNote=rep.mode==='topic'?'<span class="nlfl">Skipped (Topic Mode)</span>':'<span class="tier-pill t-sup">Executed</span>';
+    b.innerHTML=
+      '<div class="check-card" style="margin-bottom:12px"><h4>Orchestrator Execution Trace</h4><ul style="margin:8px 0 0;padding-left:18px;color:var(--dim)"><li><b>Paper Analysis Agent:</b> '+skipNote+'</li><li><b>Research Discovery, Evidence, Comparison, Verification &amp; Report Agents:</b> <span class="tier-pill t-sup">Executed</span></li></ul></div>'+
+      '<div class="lab-grid">'+
+        '<div class="lab-item"><b>KNN</b><span class="lab-tag lt-core">Recommended Core</span></div>'+
+        '<div class="lab-item"><b>K-Means</b><span class="lab-tag lt-core">Recommended Core</span></div>'+
+        '<div class="lab-item"><b>Priority Queue</b><span class="lab-tag lt-core">Recommended Core</span></div>'+
+        '<div class="lab-item"><b>Decision Tree</b><span class="lab-tag lt-core">Recommended Core</span></div>'+
+        '<div class="lab-item"><b>Naïve Bayes</b><span class="lab-tag lt-opt">Optional</span></div>'+
+        '<div class="lab-item"><b>Apriori</b><span class="lab-tag lt-opt">Optional</span></div>'+
+        '<div class="lab-item"><b>Collaborative Filter</b><span class="lab-tag lt-cond">Conditional</span></div>'+
+        '<div class="lab-item"><b>CNN</b><span class="lab-tag lt-cond">Conditional</span></div>'+
+        '<div class="lab-item"><b>Genetic Algorithm</b><span class="lab-tag lt-cond">Conditional</span></div>'+
+        '<div class="lab-item"><b>Game Theory</b><span class="lab-tag lt-no">Not Needed</span></div>'+
+      '</div>';
+  }
+}
+
+function renderHistory(){
+  var arr=loadHist(),el=$('histList');
+  if(!arr.length){el.innerHTML='<p style="color:var(--muted)">No saved reports yet. Run a PDF audit or Topic Discovery and click "Save report".</p>';return}
+  el.innerHTML=arr.map(function(x,i){
+    return '<div class="hist-item"><div><h4>'+esc(x.title)+'</h4><small>'+(x.mode==='pdf'?'Mode A · PDF':'Mode B · Topic')+' · '+esc(x.date)+'</small></div>'+
+      '<div style="display:flex;gap:6px"><button type="button" class="btn sm" data-open="'+i+'">Open</button><button type="button" class="btn o sm" data-del="'+i+'">Delete</button></div></div>';
+  }).join('');
+  [].forEach.call(el.querySelectorAll('[data-open]'),function(b){
+    b.addEventListener('click',function(){currentReport=arr[+b.dataset.open];$('tabReportBtn').style.display='inline-block';renderReport(currentReport,'overview');switchModalTab('report')});
+  });
+  [].forEach.call(el.querySelectorAll('[data-del]'),function(b){
+    b.addEventListener('click',function(){arr.splice(+b.dataset.del,1);saveHist(arr);renderHistory()});
+  });
+}
+$('btnClearHist').addEventListener('click',function(){saveHist([]);renderHistory()});
+
+function downloadBlob(content,filename,mime){
+  var blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function toMarkdown(rep){
+  var out=['# ResearchLabs AI Report: '+rep.title,'Mode: '+(rep.mode==='pdf'?'Mode A (PDF Audit)':'Mode B (Topic Discovery)'),'Date: '+rep.date,'','> Note: Qualified evidence-based review. Similarity is not proof of plagiarism.','','## Retrieved Papers'];
+  rep.papers.forEach(function(p){out.push('- **'+p.title+'** ('+p.year+', '+p.venue+') — DOI: '+p.doi)});
+  out.push('','## 5-Tier Claim Verification');
+  rep.claims.forEach(function(c){out.push('- **['+c.status+']** '+c.stmt+' — '+c.loc)});
+  return out.join('\n');
+}
+function toExportHtml(rep){
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(rep.title)}</title><style>
+  body{font-family:system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#21152d;line-height:1.6}
+  h1,h2{color:#54217e}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:8px;text-align:left}
+  th{background:#f2e8ff}li{margin:8px 0}
+  </style></head><body><h1>${esc(rep.title)}</h1><p><em>Qualified evidence-based review generated by ResearchLabs AI.</em></p>
+  <h2>Papers</h2><ul>${rep.papers.map(p=>`<li><b>${esc(p.title)}</b> (${p.year}) — ${esc(p.doi)}</li>`).join('')}</ul>
+  <h2>Claims</h2><table><tr><th>Claim</th><th>Status</th><th>Location</th></tr>${rep.claims.map(c=>`<tr><td>${esc(c.stmt)}</td><td>${esc(c.status)}</td><td>${esc(c.loc)}</td></tr>`).join('')}</table>
+  </body></html>`;
+}
+
+window.RLAI={
+  openReport:function(rep){currentReport=rep;$('tabReportBtn').style.display='inline-block';renderReport(rep,'overview')},
+  toMarkdown:toMarkdown,toExportHtml:toExportHtml,downloadBlob:downloadBlob,updateQueryExpansion:updateQueryExpansion
+};
+
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const USERS_KEY = 'rlai_users_v1';
+const SESSION_KEY = 'rlai_session_v1';
+const HIST_PREFIX = 'researchlabs_ai_history_v1_';
+const PAGES = {dashboard:'dashHomePage',topic:'dashTopicPage',pdf:'dashPdfPage',history:'dashHistoryPage',activity:'dashActivityPage',report:'dashReportPage',account:'dashAccountPanel'};
+const HOSTS = {pdf:'mountPdf',topic:'mountTopic',report:'mountReport'};
+const hs = {q:'',f:'all',sort:'new'};
+let authMode = 'login', activeUser = null, currentPage = 'dashboard', confirmCb = null, toastTimer = null;
+
+/* ---------- storage helpers ---------- */
+function safe(value){
+  return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function slug(s){ return String(s || 'report').replace(/[^a-z0-9]+/gi,'_').replace(/^_+|_+$/g,'').slice(0,60) || 'report'; }
+function readUsers(){
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    if(!raw) return {};
+    const parsed = JSON.parse(raw);
+    if(Array.isArray(parsed)){
+      const mapped = {};
+      parsed.forEach(u => { if(u && u.email) mapped[String(u.email).trim().toLowerCase()] = u; });
+      return mapped;
+    }
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch(err) { return {}; }
+}
+function writeUsers(all){ localStorage.setItem(USERS_KEY, JSON.stringify(all)); }
+function histKey(){ return HIST_PREFIX + activeUser.email.toLowerCase(); }
+function readHist(){
+  if(!activeUser) return [];
+  try {
+    const arr = JSON.parse(localStorage.getItem(histKey()) || '[]');
+    if(!Array.isArray(arr)) return [];
+    return arr.filter(Boolean).map((r,i) => { if(!r.id) r.id = 'rep-legacy-' + i; return r; });
+  } catch(err) { return []; }
+}
+function writeHist(arr){ try { localStorage.setItem(histKey(), JSON.stringify(arr)); } catch(err) {} }
+// Activity stores only titles and timestamps, independently of saved reports.
+function activityKey(){ return 'rlai_activity_v1_' + activeUser.email.toLowerCase(); }
+function readActivity(){
+  const raw = localStorage.getItem(activityKey());
+  if(raw != null) return JSON.parse(raw);
+  // Older versions only recorded saved work. Import it once per account.
+  const entries = readHist().filter(r => r.title && !(r.mode === 'pdf' &&
+    ['Sample Paper Audit.pdf','Sparse-Attention Retrieval for Long-Context Scientific Verification (Sample).pdf'].includes(r.title)))
+    .map(r => ({mode:r.mode, title:r.title, date:r.date || ''}));
+  localStorage.setItem(activityKey(), JSON.stringify(entries));
+  return entries;
+}
+function recordActivity(mode,title){
+  if(!activeUser) return;
+  try {
+    const entries = readActivity();
+    entries.unshift({mode, title, date:new Date().toLocaleString()});
+    localStorage.setItem(activityKey(),JSON.stringify(entries));
+  } catch(err) { toast('This browser could not save your activity.'); }
+}
+function renderActivity(){
+  const rows = $('activityRows');
+  try {
+    const entries = readActivity();
+    rows.innerHTML = entries.length ? entries.map(entry => {
+      const pdf = entry.mode === 'pdf';
+      return '<article class="rep-row"><div class="rep-ico" aria-hidden="true">' + (pdf ? '▤' : '⌕') +
+        '</div><div class="rep-main"><h3>' + safe(entry.title) +
+        '</h3><div class="rep-meta"><span class="rep-badge">' + (pdf ? 'PDF upload' : 'Topic') +
+        '</span><span>' + safe(entry.date) + '</span></div></div></article>';
+    }).join('') : '<div class="rep-empty"><h3>No activity yet</h3><p>Explore a topic or upload a PDF to see it here.</p></div>';
+  } catch(err) { rows.textContent = 'This browser could not load your history.'; }
+}
+function fmtDate(iso){
+  try { return new Date(iso).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}); } catch(err) { return ''; }
+}
+
+/* ---------- toast + confirm ---------- */
+function toast(msg){
+  const t = $('dashToast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function askConfirm(title, body, yesLabel, onYes){
+  $('cfTitle').textContent = title;
+  $('cfBody').textContent = body;
+  $('cfYes').textContent = yesLabel;
+  confirmCb = onYes;
+  $('confirmBox').classList.add('open');
+  $('cfNo').focus();
+}
+function closeConfirm(){ $('confirmBox').classList.remove('open'); confirmCb = null; }
+$('cfNo').addEventListener('click', closeConfirm);
+$('cfYes').addEventListener('click', () => { const cb = confirmCb; closeConfirm(); if(cb) cb(); });
+$('confirmBox').addEventListener('click', e => { if(e.target === $('confirmBox')) closeConfirm(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && $('confirmBox').classList.contains('open')) closeConfirm(); });
+
+/* ---------- moving the workspace panes between modal and dashboard ---------- */
+function mountPane(name){
+  const pane = $('mpane-' + name), host = $(HOSTS[name]);
+  if(pane && host){
+    if(pane.parentNode !== host) host.appendChild(pane);
+    pane.style.display = 'block';
+  }
+}
+function mountPanesToModal(){
+  const body = document.querySelector('.modal-body');
+  if(!body) return;
+  ['pdf','topic','report'].forEach(n => {
+    const p = $('mpane-' + n);
+    if(p && p.parentNode !== body){ p.style.display = 'none'; body.appendChild(p); }
+  });
+}
+
+/* ---------- auth ---------- */
+function setMode(mode){
+  authMode = mode;
+  $('loginTab').classList.toggle('active', mode === 'login');
+  $('registerTab').classList.toggle('active', mode === 'register');
+  $('nameField').style.display = mode === 'register' ? 'block' : 'none';
+  $('authName').required = mode === 'register';
+  $('authHeading').textContent = mode === 'login' ? 'Welcome back' : 'Create your account';
+  $('authSub').textContent = mode === 'login' ? 'Sign in to open your personal research dashboard.' : 'Create a separate workspace for your research.';
+  $('authSubmit').textContent = mode === 'login' ? 'Sign in to dashboard →' : 'Create account →';
+  $('authMessage').textContent = '';
+  $('authPassword').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+}
+function applyUserToUI(){
+  try { if(localStorage.getItem(activityKey()) == null) readActivity(); } catch(err) {}
+  const name = activeUser.name || activeUser.email.split('@')[0];
+  const initial = (name.trim()[0] || 'R').toUpperCase();
+  $('dashUserName').textContent = name;
+  $('navUserName').textContent = name;
+  $('navUserEmail').textContent = activeUser.email;
+  $('navAvatar').textContent = initial;
+}
+
+/* ---------- page switching ---------- */
+function showDashboardPage(page){
+  if(!PAGES[page]) page = 'dashboard';
+  currentPage = page;
+  Object.keys(PAGES).forEach(k => { $(PAGES[k]).style.display = k === page ? 'block' : 'none'; });
+  if(HOSTS[page]) mountPane(page);
+  const navKey = page === 'report' ? 'history' : page;
+  document.querySelectorAll('.dash-nav button[data-nav]').forEach(b => {
+    const on = b.dataset.nav === navKey;
+    b.classList.toggle('active', on);
+    if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  const sbEl=document.querySelector('.dash-sidebar');
+  if(sbEl && sbEl.scrollWidth>sbEl.clientWidth+1){const act=sbEl.querySelector('.dash-nav button.active'); if(act) sbEl.scrollLeft=Math.max(0,act.offsetLeft-16);}
+  if(page === 'history') renderHistoryPage();
+  if(page === 'activity') renderActivity();
+  if(page === 'account') renderAccount();
+  if(page === 'topic') renderRecentTopics();
+  refreshDashboard();
+  $('userDashboard').scrollTop = 0;
+  window.scrollTo(0,0);
+}
+function showDash(page){
+  $('stage').style.display = 'none';
+  $('spacer').style.display = 'none';
+  $('modalBackdrop').classList.remove('open');
+  $('userDashboard').style.display = 'block';
+  document.body.classList.remove('authenticated','portal-locked');
+  document.body.classList.add('portal-dashboard');
+  showDashboardPage(page || 'dashboard');
+}
+function showStage(){
+  $('authGate').style.display = 'none';
+  $('userDashboard').style.display = 'none';
+  $('entryLabel').textContent = activeUser ? 'Continue' : 'Sign in / Sign up';
+  document.body.classList.remove('portal-dashboard','portal-locked');
+  document.body.classList.toggle('authenticated', !!activeUser);
+  $('stage').style.display = 'block';
+  $('spacer').style.display = 'block';
+  window.scrollTo(0,0);
+}
+function enterDashboard(user){
+  activeUser = user;
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({email:user.email})); } catch(err) {}
+  $('authGate').style.display = 'none';
+  applyUserToUI();
+  showDash('dashboard');
+}
+function clearSession(){
+  activeUser = null;
+  try { localStorage.removeItem(SESSION_KEY); } catch(err) {}
+  mountPanesToModal();
+  $('modalBackdrop').classList.remove('open');
+  $('authPassword').value = '';
+  setMode('login');
+}
+function signOut(){
+  clearSession();
+  showStage();
+}
+function showLogin(){
+  clearSession();
+  $('stage').style.display = '';
+  $('spacer').style.display = '';
+  document.body.classList.add('portal-locked');
+  document.body.classList.remove('portal-dashboard','authenticated');
+  $('authGate').style.display = 'grid';
+  $('userDashboard').style.display = 'none';
+}
+
+/* ---------- dashboard home + counters ---------- */
+function refreshDashboard(){
+  if(!activeUser) return;
+  const arr = readHist();
+  const pdf = arr.filter(x => x.mode === 'pdf').length;
+  $('dashReportCount').textContent = arr.length;
+  $('dashPdfCount').textContent = pdf;
+  $('dashTopicCount').textContent = arr.length - pdf;
+  $('navHistCount').textContent = arr.length;
+  const recent = $('dashRecent');
+  if(!arr.length){
+    recent.innerHTML = '<div class="dash-empty">No saved reports yet. Start a topic discovery or PDF audit and save its report to see it here.</div>';
+  } else {
+    recent.innerHTML = arr.slice(0,5).map(r =>
+      '<div class="dash-history-item"><div><b>' + safe(r.title) + '</b><small>' +
+      (r.mode === 'pdf' ? 'PDF audit' : 'Topic discovery') + ' · ' + safe(r.date || '') +
+      '</small></div><button class="dash-btn sm" type="button" data-open-id="' + safe(r.id) + '">Open report</button></div>'
+    ).join('');
+  }
+  if(currentPage === 'history') renderHistoryPage();
+  if(currentPage === 'account') renderAccountStats();
+  if(currentPage === 'topic') renderRecentTopics();
+}
+function openReportById(id){
+  const rep = readHist().find(r => r.id === id);
+  if(!rep) return;
+  window.RLAI.openReport(rep);
+  showDash('report');
+}
+$('dashRecent').addEventListener('click', e => {
+  const b = e.target.closest('[data-open-id]');
+  if(b) openReportById(b.dataset.openId);
+});
+
+/* ---------- explore a topic: recent topics ---------- */
+function renderRecentTopics(){
+  const box = $('recentTopics');
+  if(!box) return;
+  const seen = {}, topics = [];
+  readHist().forEach(r => {
+    if(r.mode !== 'pdf' && r.title && !seen[r.title]){ seen[r.title] = 1; topics.push(r); }
+  });
+  if(!topics.length){
+    box.innerHTML = '<p class="muted-note">Topics you save will appear here so you can rerun them in one click.</p>';
+    return;
+  }
+  box.innerHTML = '<div class="topic-recent">' + topics.slice(0,5).map(r =>
+    '<button type="button" data-topic-fill="' + safe(r.title) + '">' + safe(r.title) + '<small>' + safe(r.date || '') + '</small></button>'
+  ).join('') + '</div>';
+}
+$('recentTopics').addEventListener('click', e => {
+  const b = e.target.closest('[data-topic-fill]');
+  if(!b) return;
+  const t = b.dataset.topicFill;
+  $('modalTopicInput').value = t;
+  window.RLAI.updateQueryExpansion(t);
+  $('modalTopicInput').focus();
+});
+
+/* ---------- saved reports page ---------- */
+function renderHistoryPage(){
+  const all = readHist();
+  let arr = all.slice();
+  if(hs.f === 'pdf') arr = arr.filter(r => r.mode === 'pdf');
+  if(hs.f === 'topic') arr = arr.filter(r => r.mode !== 'pdf');
+  const q = hs.q.trim().toLowerCase();
+  if(q) arr = arr.filter(r => String(r.title || '').toLowerCase().indexOf(q) >= 0);
+  if(hs.sort === 'old') arr.reverse();
+  if(hs.sort === 'az') arr.sort((a,b) => String(a.title).localeCompare(String(b.title)));
+  $('histSummary').textContent = all.length ? ('SHOWING ' + arr.length + ' OF ' + all.length + ' REPORT' + (all.length === 1 ? '' : 'S')) : '';
+  $('histClear').style.display = all.length ? '' : 'none';
+  const rows = $('histRows');
+  if(!all.length){
+    rows.innerHTML = '<div class="rep-empty"><h3>No saved reports yet</h3><p>Run a topic discovery or a PDF audit, then choose “Save report” on the report.</p><div class="hero-ctas"><button class="btn" type="button" data-go="topic">Explore a topic <i></i></button><button class="btn o" type="button" data-go="pdf">Audit a paper</button></div></div>';
+    return;
+  }
+  if(!arr.length){
+    rows.innerHTML = '<div class="rep-empty"><h3>No reports match</h3><p>Try a different search or filter.</p></div>';
+    return;
+  }
+  rows.innerHTML = arr.map(r => {
+    const id = safe(r.id), n = (r.papers || []).length, c = (r.claims || []).length;
+    return '<article class="rep-row"><div class="rep-ico" aria-hidden="true">' + (r.mode === 'pdf' ? '▤' : '⌕') + '</div>' +
+      '<div class="rep-main"><h3>' + safe(r.title) + '</h3><div class="rep-meta"><span class="rep-badge">' + (r.mode === 'pdf' ? 'PDF audit' : 'Topic discovery') + '</span><span>' + safe(r.date || '') + '</span><span>' + n + ' papers · ' + c + ' claims</span></div></div>' +
+      '<div class="rep-actions"><button class="dash-btn primary sm" type="button" data-act="open" data-id="' + id + '">Open</button>' +
+      '<button class="dash-btn sm" type="button" data-act="md" data-id="' + id + '" aria-label="Download Markdown">.md</button>' +
+      '<button class="dash-btn sm" type="button" data-act="html" data-id="' + id + '" aria-label="Download HTML">.html</button>' +
+      '<button class="dash-btn sm danger" type="button" data-act="del" data-id="' + id + '">Delete</button></div></article>';
+  }).join('');
+}
+$('histRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if(!b) return;
+  const id = b.dataset.id, rep = readHist().find(r => r.id === id);
+  if(!rep) return;
+  if(b.dataset.act === 'open') openReportById(id);
+  if(b.dataset.act === 'md') window.RLAI.downloadBlob(window.RLAI.toMarkdown(rep), slug(rep.title) + '.md', 'text/markdown');
+  if(b.dataset.act === 'html') window.RLAI.downloadBlob(window.RLAI.toExportHtml(rep), slug(rep.title) + '.html', 'text/html');
+  if(b.dataset.act === 'del') askConfirm('Delete this report?', '“' + rep.title + '” will be removed from your saved reports.', 'Delete', () => {
+    writeHist(readHist().filter(r => r.id !== id));
+    toast('Report deleted');
+  });
+});
+$('histSearch').addEventListener('input', function(){ hs.q = this.value; renderHistoryPage(); });
+$('histSort').addEventListener('change', function(){ hs.sort = this.value; renderHistoryPage(); });
+$('histFilter').addEventListener('click', e => {
+  const b = e.target.closest('button[data-f]');
+  if(!b) return;
+  hs.f = b.dataset.f;
+  $('histFilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderHistoryPage();
+});
+$('histClear').addEventListener('click', () => {
+  askConfirm('Clear all saved reports?', 'Every report saved under this account will be removed. This cannot be undone.', 'Clear all', () => {
+    writeHist([]);
+    toast('Saved reports cleared');
+  });
+});
+
+/* ---------- account page ---------- */
+function renderAccountStats(){
+  const arr = readHist(), pdf = arr.filter(x => x.mode === 'pdf').length;
+  $('acctReports').textContent = arr.length;
+  $('acctPdf').textContent = pdf;
+  $('acctTopic').textContent = arr.length - pdf;
+}
+function renderAccount(){
+  const rec = readUsers()[activeUser.email] || {};
+  const name = activeUser.name || activeUser.email.split('@')[0];
+  $('acctAvatar').textContent = (name.trim()[0] || 'R').toUpperCase();
+  $('accName').value = name;
+  $('accEmail').value = activeUser.email;
+  $('acctSince').textContent = rec.createdAt ? ('MEMBER SINCE ' + fmtDate(rec.createdAt).toUpperCase()) : 'LOCAL ACCOUNT';
+  ['profileMsg','pwMsg'].forEach(id => { $(id).textContent = ''; $(id).className = 'form-msg'; });
+  ['pwCur','pwNew','pwNew2'].forEach(id => { $(id).value = ''; });
+  renderAccountStats();
+}
+function formMsg(id, text, ok){ const el = $(id); el.textContent = text; el.className = 'form-msg ' + (ok ? 'ok' : 'err'); }
+$('profileForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('accName').value.trim();
+  if(!name){ formMsg('profileMsg','Please enter your name.',false); return; }
+  try {
+    const all = readUsers();
+    if(all[activeUser.email]){ all[activeUser.email].name = name; writeUsers(all); }
+  } catch(err) { formMsg('profileMsg','Could not save changes in this browser.',false); return; }
+  activeUser.name = name;
+  applyUserToUI();
+  $('acctAvatar').textContent = (name[0] || 'R').toUpperCase();
+  formMsg('profileMsg','Profile updated.',true);
+  toast('Profile updated');
+});
+$('pwForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const cur = $('pwCur').value, nw = $('pwNew').value, nw2 = $('pwNew2').value;
+  const all = readUsers(), rec = all[activeUser.email];
+  if(!rec){ formMsg('pwMsg','Account record not found in this browser.',false); return; }
+  if(String(rec.password || '') !== cur){ formMsg('pwMsg','Your current password is not correct.',false); return; }
+  if(nw.length < 6){ formMsg('pwMsg','The new password must contain at least 6 characters.',false); return; }
+  if(nw !== nw2){ formMsg('pwMsg','The new passwords do not match.',false); return; }
+  rec.password = nw;
+  try { writeUsers(all); } catch(err) { formMsg('pwMsg','Could not save changes in this browser.',false); return; }
+  ['pwCur','pwNew','pwNew2'].forEach(id => { $(id).value = ''; });
+  formMsg('pwMsg','Password updated.',true);
+  toast('Password updated');
+});
+$('acctExport').addEventListener('click', () => {
+  const arr = readHist();
+  if(!arr.length){ toast('No saved reports to export yet'); return; }
+  window.RLAI.downloadBlob(JSON.stringify({exportedAt:new Date().toISOString(),account:activeUser.email,reports:arr},null,2), 'researchlabs_reports_' + slug(activeUser.email) + '.json', 'application/json');
+  toast('Exported ' + arr.length + ' report' + (arr.length === 1 ? '' : 's'));
+});
+$('acctClear').addEventListener('click', () => {
+  if(!readHist().length){ toast('There are no saved reports to clear'); return; }
+  askConfirm('Clear saved reports?', 'Every report saved under this account will be removed. This cannot be undone.', 'Clear reports', () => {
+    writeHist([]);
+    toast('Saved reports cleared');
+  });
+});
+$('acctDelete').addEventListener('click', () => {
+  askConfirm('Delete your account?', 'Your login and all saved reports will be removed from this browser. This cannot be undone.', 'Delete account', () => {
+    const email = activeUser.email;
+    try {
+      const all = readUsers(); delete all[email]; writeUsers(all);
+      localStorage.removeItem(HIST_PREFIX + email.toLowerCase());
+      localStorage.removeItem(activityKey());
+    } catch(err) {}
+    showLogin();
+    $('authMessage').textContent = 'Your account was deleted.';
+  });
+});
+
+/* ---------- navigation wiring ---------- */
+$('btnOpenTop').addEventListener('click', () => activeUser ? showDash('dashboard') : showLogin());
+$('authBack').addEventListener('click', showStage);
+$('loginTab').addEventListener('click', () => setMode('login'));
+$('registerTab').addEventListener('click', () => setMode('register'));
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-nav],[data-go]');
+  if(!b || !$('userDashboard').contains(b)) return;
+  const page = b.dataset.nav || b.dataset.go;
+  if(page === 'logout'){ signOut(); return; }
+  if(page === 'landing'){ showStage(); return; }
+  showDash(page);
+});
+
+/* hooks used by the landing page script (workspace buttons now open dashboard pages) */
+window.RLAI_portal = {
+  recordActivity,
+  route: function(tab){
+    if(!activeUser){ showLogin(); return false; }
+    showDash(tab === 'history' ? 'history' : tab === 'topic' ? 'topic' : 'pdf');
+    return true;
+  },
+  showReport: function(){
+    if(!activeUser) return false;
+    showDash('report');
+    return true;
+  }
+};
+
+/* ---------- sign in / create account ---------- */
+$('authForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const email = $('authEmail').value.trim().toLowerCase();
+  const password = $('authPassword').value;
+  const message = $('authMessage');
+  message.textContent = '';
+  if(!email || !password){ message.textContent = 'Please enter your email address and password.'; return; }
+  try {
+    const all = readUsers();
+    if(authMode === 'register'){
+      const name = $('authName').value.trim();
+      if(!name){ message.textContent = 'Please enter your name.'; return; }
+      if(password.length < 6){ message.textContent = 'Password must contain at least 6 characters.'; return; }
+      if(all[email]){
+        message.textContent = 'An account with this email already exists. Please sign in instead.';
+        setMode('login');
+        $('authEmail').value = email;
+        return;
+      }
+      const user = {name:name, email:email, password:password, createdAt:new Date().toISOString()};
+      all[email] = user;
+      writeUsers(all);
+      enterDashboard(user);
+      return;
+    }
+    const user = all[email];
+    if(!user){ message.textContent = 'No account was found for this email in this browser. Please create an account first.'; return; }
+    if(String(user.password || '') !== password){ message.textContent = 'The password does not match this account. Please check it and try again.'; return; }
+    enterDashboard({name:user.name || email.split('@')[0], email:email, password:user.password});
+  } catch(err) {
+    message.textContent = 'Your browser blocked local account storage. Open this HTML file in Chrome or Edge and allow site data/local storage, then try again.';
+  }
+});
+
+/* keep counters and lists in sync whenever a report is saved or removed */
+const originalSetItem = Storage.prototype.setItem;
+Storage.prototype.setItem = function(key, value){
+  originalSetItem.call(this, key, value);
+  if(key && key.indexOf(HIST_PREFIX) === 0) refreshDashboard();
+};
+
+/* ---------- start-up ---------- */
+try {
+  const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+  const email = session && session.email ? String(session.email).trim().toLowerCase() : '';
+  const users = readUsers();
+  if(email && users[email]){
+    activeUser = users[email];
+    applyUserToUI();
+  }
+} catch(err) {
+  activeUser = null;
+}
+showStage();
+})();
+</script>
+<script>
+/* Sign-in card: live 3D scene (particle sphere, wireframe core, orbit rings) + subtle card tilt */
+(function(){
+'use strict';
+var gate=document.getElementById('authGate'),shell=document.querySelector('.auth-shell'),
+    host=document.getElementById('auth3d'),cv=document.getElementById('authGL');
+if(!gate||!shell||!host||!cv)return;
+var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var px=0,py=0;
+
+/* card tilt + pointer position (works even if WebGL is unavailable) */
+if(matchMedia('(hover:hover) and (pointer:fine)').matches&&!RM){
+  gate.addEventListener('pointermove',function(e){
+    px=e.clientX/innerWidth-.5;py=e.clientY/innerHeight-.5;
+    if(innerWidth<=760)return;
+    var r=shell.getBoundingClientRect();
+    var x=(e.clientX-(r.left+r.width/2))/innerWidth,y=(e.clientY-(r.top+r.height/2))/innerHeight;
+    shell.style.setProperty('--ry',(x*7).toFixed(2)+'deg');
+    shell.style.setProperty('--rx',(-y*7).toFixed(2)+'deg');
+  });
+  gate.addEventListener('pointerleave',function(){
+    px=py=0;shell.style.setProperty('--rx','0deg');shell.style.setProperty('--ry','0deg');
+  });
+}
+
+if(!window.THREE)return;                       /* CSS fallback stays visible */
+var ren;
+try{ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){return}
+ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ren.setClearColor(0x000000,0);
+var scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,60);
+var g=new THREE.Group(),spin=new THREE.Group();g.add(spin);scene.add(g);
+
+var seed=11;function rnd(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}
+var ADD=THREE.AdditiveBlending,i,j;
+
+/* 1. particle sphere with a gently folded surface */
+var N=1500,pos=new Float32Array(N*3),col=new Float32Array(N*3),R=1.55;
+for(i=0;i<N;i++){
+  var y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),th=i*2.399963;
+  var rr=R*(1+.06*Math.sin(5*y+th*3)+.03*rnd());
+  pos[i*3]=Math.cos(th)*r*rr;pos[i*3+1]=y*rr;pos[i*3+2]=Math.sin(th)*r*rr;
+  var l=.55+.45*rnd();col[i*3]=.85*l;col[i*3+1]=.7*l;col[i*3+2]=l;
+}
+var pg=new THREE.BufferGeometry();
+pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+pg.setAttribute('color',new THREE.BufferAttribute(col,3));
+var pts=new THREE.Points(pg,new THREE.PointsMaterial({size:.045,vertexColors:true,transparent:true,opacity:.95,depthWrite:false,blending:ADD}));
+spin.add(pts);
+
+/* 2. network lines between nearby particles */
+var lp=[];
+for(i=0;i<110;i++){
+  var a=(rnd()*N)|0;
+  for(j=0;j<110;j++){
+    var b=(rnd()*N)|0;if(a===b)continue;
+    var dx=pos[a*3]-pos[b*3],dy=pos[a*3+1]-pos[b*3+1],dz=pos[a*3+2]-pos[b*3+2];
+    if(dx*dx+dy*dy+dz*dz<.55){lp.push(pos[a*3],pos[a*3+1],pos[a*3+2],pos[b*3],pos[b*3+1],pos[b*3+2]);break}
+  }
+}
+var lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
+spin.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xd8b4fe,transparent:true,opacity:.3,depthWrite:false,blending:ADD})));
+
+/* 3. wireframe core turning against the shell */
+var core=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(.95,1)),
+  new THREE.LineBasicMaterial({color:0xa855f7,transparent:true,opacity:.7,depthWrite:false,blending:ADD}));
+g.add(core);
+
+/* 4. soft glow behind the core */
+var cc=document.createElement('canvas');cc.width=cc.height=128;
+var cx=cc.getContext('2d'),gr=cx.createRadialGradient(64,64,0,64,64,64);
+gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.25,'rgba(216,180,254,.45)');gr.addColorStop(.6,'rgba(168,85,247,.12)');gr.addColorStop(1,'rgba(168,85,247,0)');
+cx.fillStyle=gr;cx.fillRect(0,0,128,128);
+var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cc),transparent:true,opacity:.7,depthWrite:false,blending:ADD}));
+glow.scale.set(4.2,4.2,1);g.add(glow);
+
+/* 5. orbit rings, each with a bright satellite */
+var rings=[];
+[[2.0,[1.2,.2,0],.011,0xd8b4fe,.9],[2.3,[.4,1.1,.5],.008,0xa855f7,-.7],[2.6,[-.8,.3,1.2],.007,0xf1e8ff,.5]].forEach(function(d){
+  var holder=new THREE.Group();holder.rotation.set(d[1][0],d[1][1],d[1][2]);
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(d[0],d[2],8,160),
+    new THREE.MeshBasicMaterial({color:d[3],transparent:true,opacity:.55,depthWrite:false,blending:ADD}));
+  holder.add(ring);
+  var orbit=new THREE.Object3D();holder.add(orbit);
+  var sat=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),new THREE.MeshBasicMaterial({color:0xffffff}));
+  sat.position.x=d[0];orbit.add(sat);
+  var halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow.material.map,transparent:true,opacity:.9,depthWrite:false,blending:ADD,color:0xc9a8f5}));
+  halo.scale.set(.6,.6,1);sat.add(halo);
+  g.add(holder);rings.push({holder:holder,orbit:orbit,speed:d[4]});
+});
+
+/* sizing: keep the whole scene (radius ~2.7) inside the box, whatever its shape */
+var dirty=true,W=0,H=0;
+function size(){
+  var w=host.clientWidth,h=host.clientHeight;
+  if(w<10||h<10)return false;
+  if(w!==W||h!==H){
+    W=w;H=h;ren.setSize(w,h,false);cam.aspect=w/h;
+    var fit=2.75/Math.tan(cam.fov*Math.PI/360);
+    cam.position.z=Math.max(fit,fit/(w/h));
+    cam.updateProjectionMatrix();dirty=true;
+  }
+  return true;
+}
+host.classList.add('has-gl');
+addEventListener('resize',function(){dirty=true});
+
+var last=performance.now(),t=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(.05,(now-last)/1000);last=now;
+  if(gate.style.display==='none'||document.hidden||!size())return;
+  if(RM){if(dirty){ren.render(scene,cam);dirty=false}return}
+  t+=dt;
+  spin.rotation.y+=dt*.28;spin.rotation.x=Math.sin(t*.3)*.12;
+  core.rotation.y-=dt*.5;core.rotation.x+=dt*.22;
+  rings.forEach(function(r,k){r.orbit.rotation.z+=dt*r.speed*1.6;r.holder.rotation.y+=dt*.06*(k+1)*(k%2?-1:1)});
+  var s=1+.03*Math.sin(t*1.4);g.scale.setScalar(s);
+  g.rotation.y+=((px*.9)-g.rotation.y)*.05;
+  g.rotation.x+=((py*.6)-g.rotation.x)*.05;
+  ren.render(scene,cam);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
